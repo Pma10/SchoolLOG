@@ -5,7 +5,9 @@ import { codeMail, existsMail } from "./mail-templates";
 
 const MINUTES = 10;
 const TRIES = 5;
-const HOURLY_CAP = 200; // 발송 한도와 비용을 지키는 전체 상한
+// 다시 보낸 것까지 센다. 메일 폭탄을 막고 발송 한도와 도메인 평판을 지킨다
+const PER_ADDRESS = 5;
+const PER_HOUR = 200;
 
 const hashed = (code: string) => createHash("sha256").update(code).digest("hex");
 
@@ -15,7 +17,10 @@ export type SendResult = "sent" | "too-soon" | "failed";
 export async function sendCode(db: Pool, sendMail: SendMail, email: string): Promise<SendResult> {
   const code = String(randomInt(1_000_000)).padStart(6, "0");
   await db.query("delete from email_codes where sent_at < now() - interval '1 hour'");
-  if (Number((await db.query("select count(*) as n from email_codes")).rows[0].n) >= HOURLY_CAP) return "too-soon";
+  await db.query("delete from mail_log where sent_at < now() - interval '1 hour'");
+  // shortcut: 동시에 몰리면 몇 통 넘을 수 있다. 주소당 1분 간격은 아래 upsert가 지킨다
+  const { rows: sent } = await db.query("select count(*)::int as total, count(*) filter (where email = $1)::int as mine from mail_log", [email]);
+  if (sent[0].total >= PER_HOUR || sent[0].mine >= PER_ADDRESS) return "too-soon";
   // 1분 안에 다시 요청하면 아무것도 바뀌지 않는다 (메일 폭탄 방지)
   const stored = await db.query(
     `insert into email_codes(email, code_hash, expires_at) values ($1, $2, now() + make_interval(mins => $3))
@@ -24,6 +29,7 @@ export async function sendCode(db: Pool, sendMail: SendMail, email: string): Pro
     [email, hashed(code), MINUTES],
   );
   if (!stored.rowCount) return "too-soon";
+  await db.query("insert into mail_log(email) values ($1)", [email]);
 
   const exists = (await db.query("select 1 from owners where email = $1 and username is not null", [email])).rowCount;
   try {

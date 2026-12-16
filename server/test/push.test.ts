@@ -143,7 +143,7 @@ describe("push routes", () => {
     const c = client(app);
     await signup(c);
     expect((await c.req("/api/push/key")).body).toEqual({ publicKey: "test-public-key" });
-    const sub = { endpoint: "https://push.example/abc", keys: { p256dh: "k", auth: "a" } };
+    const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "k", auth: "a" } };
     expect((await c.req("/api/push", { method: "PUT", json: sub })).status).toBe(200);
     expect((await c.req("/api/push", { method: "PUT", json: sub })).status).toBe(200);
     expect((await c.req("/api/push", { method: "DELETE", json: { endpoint: sub.endpoint } })).status).toBe(200);

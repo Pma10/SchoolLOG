@@ -101,7 +101,7 @@ describe("DELETE /api/me (탈퇴)", () => {
       await signup(c);
       await c.req("/api/events", { method: "POST", json: { date: "2026-12-16", kind: "시험", title: "중간", remindDaysBefore: null } });
       await c.req("/api/timetable/overrides", { method: "PUT", json: { weekday: 1, period: 1, subject: "일본어" } });
-      await c.req("/api/push", { method: "PUT", json: { endpoint: `https://p/${c.cookie}`, keys: { p256dh: "a", auth: "b" } } });
+      await c.req("/api/push", { method: "PUT", json: { endpoint: `https://fcm.googleapis.com/fcm/send/${c.cookie}`, keys: { p256dh: "a", auth: "b" } } });
     }
     await me.req("/api/auth/google", { method: "POST", json: { credential: "탈퇴자" } });
     const oldCookie = me.cookie;

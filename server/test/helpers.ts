@@ -18,7 +18,7 @@ export async function testDeps(overrides: Partial<AppDeps> = {}): Promise<AppDep
     migrated = true;
   }
   await pool.query(
-    "truncate owners, push_subs, events, timetable_overrides, neis_cache, sent_log, tt_snapshot, email_codes cascade",
+    "truncate owners, push_subs, events, timetable_overrides, neis_cache, sent_log, tt_snapshot, email_codes, mail_log cascade",
   );
   mailbox.clear();
   return {

@@ -4,7 +4,7 @@ import type { AppDeps } from "../app";
 import { checkCode, sendCode } from "../email-code";
 import { endSession, rowToOwner, startSession } from "../owner";
 import { hashPassword, verifyPassword } from "../password";
-import { rateLimit } from "../ratelimit";
+import { makeCounter, rateLimit } from "../ratelimit";
 
 const username = z.string().trim().toLowerCase();
 const email = z.string().trim().toLowerCase().pipe(z.string().email("이메일 주소를 확인해 주세요").max(254));
@@ -14,13 +14,16 @@ const signupSchema = z.object({
   username: username.pipe(z.string().regex(/^[a-z0-9_]{4,20}$/, "아이디는 영문 소문자·숫자·_ 4~20자예요")),
   password: z.string().min(8, "비밀번호는 8자 이상이에요").max(128, "비밀번호는 128자까지예요"),
 });
-const loginSchema = z.object({ username, password: z.string().max(128) });
+const loginSchema = z.object({ username: username.pipe(z.string().max(20, "아이디 또는 비밀번호가 맞지 않아요")), password: z.string().max(128) });
+const LOGIN_TRIES = 10;
 
 export function accountRoutes(deps: AppDeps) {
   const { db } = deps;
   const r = new Hono();
+  // 접속 주소를 바꿔 가며 한 계정의 비밀번호를 찍는 것을 막는다
+  const failures = makeCounter(15 * 60_000);
 
-  r.post("/email/code", rateLimit(10, 60_000), async (c) => {
+  r.post("/email/code", rateLimit(10, 60_000), rateLimit(60, 3_600_000), async (c) => {
     const body = z.object({ email }).parse(await c.req.json());
     const result = await sendCode(db, deps.sendMail, body.email);
     if (result === "too-soon") return c.json({ error: "잠시 후 다시 요청해 주세요" }, 429);
@@ -47,11 +50,14 @@ export function accountRoutes(deps: AppDeps) {
 
   r.post("/login", rateLimit(10, 60_000), async (c) => {
     const body = loginSchema.parse(await c.req.json());
+    // 확인하기 전에 세야 동시에 보낸 요청도 걸린다. 성공하면 지운다
+    if (failures.add(body.username) > LOGIN_TRIES) return c.json({ error: "로그인 시도가 너무 많아요. 15분 뒤에 다시 해 주세요" }, 429);
     const { rows } = await db.query("select * from owners where username = $1", [body.username]);
     // 어느 쪽이 틀렸는지는 알려주지 않는다
     if (!rows[0] || !(await verifyPassword(body.password, rows[0].password_hash))) {
       return c.json({ error: "아이디 또는 비밀번호가 맞지 않아요" }, 401);
     }
+    failures.clear(body.username);
     await startSession(c, deps, rows[0].id);
     return c.json(rowToOwner(rows[0]));
   });

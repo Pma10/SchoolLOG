@@ -5,7 +5,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: schoollog
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # 이 PC에서만. 비밀번호가 약한 개발용 DB다
     volumes:
       - dbdata:/var/lib/postgresql/data
       - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql
