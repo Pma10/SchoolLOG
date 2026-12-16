@@ -183,6 +183,7 @@ export default function Settings() {
       <section className="card">
         <h2>계정</h2>
         <p><strong>{me.username}</strong> <span className="badge">로그인됨</span></p>
+        {me.email && <p className="muted small">{me.email}</p>}
         <button className="btn block" onClick={logout}>로그아웃</button>
         <button className="btn ghost danger block" onClick={removeAccount}>회원 탈퇴</button>
       </section>

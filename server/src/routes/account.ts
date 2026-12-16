@@ -1,12 +1,16 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app";
+import { checkCode, sendCode } from "../email-code";
 import { endSession, rowToOwner, startSession } from "../owner";
 import { hashPassword, verifyPassword } from "../password";
 import { rateLimit } from "../ratelimit";
 
 const username = z.string().trim().toLowerCase();
+const email = z.string().trim().toLowerCase().pipe(z.string().email("이메일 주소를 확인해 주세요").max(254));
 const signupSchema = z.object({
+  email,
+  code: z.string().trim().regex(/^\d{6}$/, "인증번호 6자리를 입력해 주세요"),
   username: username.pipe(z.string().regex(/^[a-z0-9_]{4,20}$/, "아이디는 영문 소문자·숫자·_ 4~20자예요")),
   password: z.string().min(8, "비밀번호는 8자 이상이에요").max(128, "비밀번호는 128자까지예요"),
 });
@@ -16,14 +20,27 @@ export function accountRoutes(deps: AppDeps) {
   const { db } = deps;
   const r = new Hono();
 
+  r.post("/email/code", rateLimit(10, 60_000), async (c) => {
+    const body = z.object({ email }).parse(await c.req.json());
+    const result = await sendCode(db, deps.sendMail, body.email);
+    if (result === "too-soon") return c.json({ error: "잠시 후 다시 요청해 주세요" }, 429);
+    if (result === "failed") return c.json({ error: "메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요" }, 502);
+    return c.json({ ok: true });
+  });
+
   // 무차별 대입을 늦춘다
   r.post("/signup", rateLimit(10, 60_000), async (c) => {
     const body = signupSchema.parse(await c.req.json());
+    const taken = () => c.json({ error: "이미 쓰는 아이디예요" }, 409);
+    // 아이디가 겹치는 경우에는 인증번호를 쓰지 않는다
+    if ((await db.query("select 1 from owners where username = $1", [body.username])).rowCount) return taken();
+    if (!(await checkCode(db, body.email, body.code))) return c.json({ error: "인증번호가 틀렸거나 만료됐어요" }, 400);
     const { rows } = await db.query(
-      "insert into owners(username, password_hash) values ($1,$2) on conflict (username) do nothing returning *",
-      [body.username, await hashPassword(body.password)],
+      "insert into owners(username, password_hash, email) values ($1,$2,$3) on conflict do nothing returning *",
+      [body.username, await hashPassword(body.password), body.email],
     );
-    if (!rows[0]) return c.json({ error: "이미 쓰는 아이디예요" }, 409);
+    if (!rows[0]) return taken();
+    await db.query("delete from email_codes where email = $1", [body.email]);
     await startSession(c, deps, rows[0].id);
     return c.json(rowToOwner(rows[0]));
   });

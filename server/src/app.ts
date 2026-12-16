@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { ZodError } from "zod";
 import type { Pool } from "./db";
 import { NeisError } from "./neis/client";
+import type { SendMail } from "./mail";
 import type { NeisFetcher } from "./neis/types";
 import { accountRoutes } from "./routes/account";
 import { authRoutes } from "./routes/auth";
@@ -19,6 +20,7 @@ export type AppDeps = {
   neis: NeisFetcher;
   verifyGoogle: (credential: string) => Promise<{ sub: string; email: string }>;
   secureCookie: boolean;
+  sendMail: SendMail;
   googleLogin?: boolean; // 지금은 꺼 둔다
   vapidPublicKey: string;
   weather: WeatherApi;

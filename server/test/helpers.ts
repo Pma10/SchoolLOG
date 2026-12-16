@@ -7,6 +7,10 @@ const url =
 const pool = createPool(url);
 let migrated = false;
 
+/** 보낸 메일 본문 (받는 주소 → 본문들) */
+export const mailbox = new Map<string, string[]>();
+export const lastCode = (email: string) => /\d{6}/.exec(mailbox.get(email)?.at(-1) ?? "")?.[0] ?? "";
+
 /** 테스트용 의존성: 테스트 DB를 비우고 가짜 나이스/구글을 꽂는다. */
 export async function testDeps(overrides: Partial<AppDeps> = {}): Promise<AppDeps> {
   if (!migrated) {
@@ -14,10 +18,14 @@ export async function testDeps(overrides: Partial<AppDeps> = {}): Promise<AppDep
     migrated = true;
   }
   await pool.query(
-    "truncate owners, push_subs, events, timetable_overrides, neis_cache, sent_log, tt_snapshot cascade",
+    "truncate owners, push_subs, events, timetable_overrides, neis_cache, sent_log, tt_snapshot, email_codes cascade",
   );
+  mailbox.clear();
   return {
     db: pool,
+    sendMail: async (to, _subject, text) => {
+      mailbox.set(to, [...(mailbox.get(to) ?? []), text]);
+    },
     neis: async () => [],
     verifyGoogle: async () => {
       throw new Error("not configured");
@@ -63,5 +71,8 @@ export function client(app: Hono) {
 
 let seq = 0;
 /** 새 계정을 만들어 c를 로그인 상태로 만든다. */
-export const signup = (c: ReturnType<typeof client>, username = `user${++seq}`) =>
-  c.req("/api/signup", { method: "POST", json: { username, password: "password1" } });
+export const signup = async (c: ReturnType<typeof client>, username = `user${++seq}`) => {
+  const email = `${username.toLowerCase()}@test.kr`;
+  await c.req("/api/email/code", { method: "POST", json: { email } });
+  return c.req("/api/signup", { method: "POST", json: { username, password: "password1", email, code: lastCode(email) } });
+};

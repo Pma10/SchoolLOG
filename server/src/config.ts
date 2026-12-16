@@ -5,6 +5,8 @@ const schema = z.object({
   PORT: z.coerce.number().default(3000),
   NEIS_KEY: z.string().default(""),
   GOOGLE_CLIENT_ID: z.string().default(""),
+  RESEND_API_KEY: z.string().default(""),
+  MAIL_FROM: z.string().default("SchoolLOG <no-reply@schoollog.pma.kr>"),
   VAPID_PUBLIC_KEY: z.string().default(""),
   VAPID_PRIVATE_KEY: z.string().default(""),
   VAPID_SUBJECT: z.string().default("mailto:admin@example.com"),

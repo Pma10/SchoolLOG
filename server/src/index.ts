@@ -5,6 +5,7 @@ import { OAuth2Client } from "google-auth-library";
 import { buildApp } from "./app";
 import { loadConfig } from "./config";
 import { createPool, migrate } from "./db";
+import { makeMailer } from "./mail";
 import { makeNeisFetcher } from "./neis/client";
 import { startScheduler } from "./push/scheduler";
 import { makeSender } from "./push/send";
@@ -30,6 +31,7 @@ const app = buildApp({
     return { sub: p.sub, email: p.email };
   },
   secureCookie: config.NODE_ENV === "production",
+  sendMail: makeMailer(config.RESEND_API_KEY, config.MAIL_FROM, config.NODE_ENV === "production"),
   vapidPublicKey: config.VAPID_PUBLIC_KEY,
   weather: makeWeather(),
 });
@@ -51,5 +53,7 @@ if (config.VAPID_PUBLIC_KEY && config.VAPID_PRIVATE_KEY) {
   console.warn("VAPID 키가 없어 푸시 알림이 꺼져 있어요 (npx tsx server/scripts/vapid.ts)");
 }
 if (!config.NEIS_KEY) console.warn("NEIS_KEY가 없어 급식·시간표·학교 검색이 동작하지 않아요");
+
+if (!config.RESEND_API_KEY) console.warn("RESEND_API_KEY가 없어요. 인증번호는 개발에서는 이 화면에 출력되고, 운영에서는 가입이 안 돼요");
 
 serve({ fetch: app.fetch, port: config.PORT }, (i) => console.log(`listening on :${i.port}`));

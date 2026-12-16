@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
-import { client, signup, testDeps } from "./helpers";
+import { client, lastCode, signup, testDeps } from "./helpers";
 
 async function setup() {
   const deps = await testDeps();
   return { deps, app: buildApp(deps) };
 }
 const post = (c: ReturnType<typeof client>, path: string, json?: unknown) => c.req(path, { method: "POST", json });
+/** 인증번호를 받아 함께 담는다 */
+const verified = async (c: ReturnType<typeof client>, username: string, password: string) => {
+  const email = `${username.toLowerCase()}@test.kr`;
+  await post(c, "/api/email/code", { email });
+  return post(c, "/api/signup", { username, password, email, code: lastCode(email) });
+};
 
 describe("가입", () => {
   it("계정을 만들면 바로 로그인되고, 비밀번호와 세션 토큰은 원문으로 저장하지 않는다", async () => {
     const { app, deps } = await setup();
     const c = client(app);
-    const res = await post(c, "/api/signup", { username: "Minji_01", password: "correct horse" });
+    const res = await verified(c, "Minji_01", "correct horse");
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ username: "minji_01", school: null });
     expect(JSON.stringify(res.body)).not.toMatch(/password|horse/i);
@@ -26,7 +32,8 @@ describe("가입", () => {
 
   it("쿠키는 httpOnly", async () => {
     const { app } = await setup();
-    const res = await app.request("/api/signup", {
+    await signup(client(app), "cookie");
+    const res = await app.request("/api/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ username: "cookie", password: "password1" }),
@@ -44,10 +51,10 @@ describe("가입", () => {
       { username: "shortpw", password: "1234567" },
       { username: "longpw", password: "x".repeat(129) },
     ]) {
-      expect((await post(c, "/api/signup", bad)).status, JSON.stringify(bad.username)).toBe(400);
+      expect((await post(c, "/api/signup", { ...bad, email: "r@test.kr", code: "000000" })).status, JSON.stringify(bad.username)).toBe(400);
     }
-    expect((await post(c, "/api/signup", { username: "dup_user", password: "password1" })).status).toBe(200);
-    expect((await post(client(app), "/api/signup", { username: "DUP_user", password: "password2" })).status).toBe(409);
+    expect((await verified(c, "dup_user", "password1")).status).toBe(200);
+    expect((await post(client(app), "/api/signup", { username: "DUP_user", password: "password2", email: "other@test.kr", code: "000000" })).status).toBe(409);
   });
 });
 
