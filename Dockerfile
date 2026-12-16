@@ -15,5 +15,6 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /app .
 WORKDIR /app/server
+USER node
 EXPOSE 3000
 CMD ["npx", "tsx", "src/index.ts"]

@@ -22,10 +22,44 @@ npm run dev:web      # http://localhost:5173 (/api는 3000으로 프록시)
 npm test             # 서버(테스트 DB 사용) + 웹
 ```
 
-## 배포
+## 배포 (Oracle Cloud + Cloudflare Tunnel)
 
-`docker build --build-arg GOOGLE_CLIENT_ID=... -t schoollog .` 후 `DATABASE_URL`, `NEIS_KEY`, `GOOGLE_CLIENT_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `VAPID_*`를 환경변수로 주고 실행한다.
-푸시 알림은 HTTPS가 필요하다. 서버는 1대로 돌린다(스케줄러가 서버 안에서 동작).
+서버는 밖으로만 연결하므로 80·443 포트를 열 필요가 없다. 도메인의 DNS는 Cloudflare여야 한다.
+
+1. Cloudflare Zero Trust → Networks → Tunnels에서 터널을 만들고 **토큰**을 복사한다.
+2. 같은 터널의 Public Hostname에 `schoollog.pma.kr` → `HTTP` `app:3000`을 추가한다.
+3. 서버(Ubuntu 기준)에 Docker를 설치하고 코드를 받는다.
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+git clone https://github.com/Pma10/SchoolLOG.git
+cd SchoolLOG
+cp .env.example .env
+chmod 600 .env
+```
+
+4. `.env`를 채운다: `NEIS_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, `TUNNEL_TOKEN`, `POSTGRES_PASSWORD`(`openssl rand -hex 24` 출력처럼 영문·숫자만), `VAPID_SUBJECT`(`mailto:내주소`).
+5. 푸시 알림 키를 만들어 `.env`의 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`에 넣는다. 한 번만 만들고 바꾸지 않는다.
+
+```bash
+sudo docker compose -f docker-compose.prod.yml build app
+sudo docker compose -f docker-compose.prod.yml run --rm --no-deps app npx tsx scripts/vapid.ts
+```
+
+6. 켠다.
+
+```bash
+sudo docker compose -f docker-compose.prod.yml up -d
+sudo docker compose -f docker-compose.prod.yml logs -f app
+```
+
+업데이트는 `git pull` 뒤 `sudo docker compose -f docker-compose.prod.yml up -d --build`. 백업은 아래 명령을 주기적으로 실행해 서버 밖에도 둔다.
+
+```bash
+sudo docker compose -f docker-compose.prod.yml exec -T db pg_dump -U postgres schoollog | gzip > backup-$(date +%F).sql.gz
+```
+
+서버는 1대로 돌린다(스케줄러가 서버 안에서 동작). 메모리 1GB 인스턴스는 빌드 중 모자랄 수 있으니 스왑을 먼저 잡는다.
 
 ## 외부 서비스
 
