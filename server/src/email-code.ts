@@ -1,6 +1,7 @@
 import { createHash, randomInt } from "node:crypto";
 import type { Pool } from "./db";
 import type { SendMail } from "./mail";
+import { codeMail, existsMail } from "./mail-templates";
 
 const MINUTES = 10;
 const TRIES = 5;
@@ -26,9 +27,8 @@ export async function sendCode(db: Pool, sendMail: SendMail, email: string): Pro
 
   const exists = (await db.query("select 1 from owners where email = $1 and username is not null", [email])).rowCount;
   try {
-    await (exists
-      ? sendMail(email, "[SchoolLOG] 이미 가입한 이메일이에요", "이 주소로 이미 가입한 계정이 있어요. 아이디로 로그인해 주세요.\n직접 요청하지 않았다면 이 메일은 무시해도 돼요.")
-      : sendMail(email, "[SchoolLOG] 인증번호", `인증번호는 ${code} 예요. ${MINUTES}분 안에 입력해 주세요.\n직접 요청하지 않았다면 이 메일은 무시해도 돼요.`));
+    const mail = exists ? existsMail() : codeMail(code, MINUTES);
+    await sendMail(email, mail.subject, mail.text, mail.html);
   } catch (e) {
     console.error("mail failed", e);
     await db.query("delete from email_codes where email = $1", [email]); // 바로 다시 시도할 수 있게
