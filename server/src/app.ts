@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import type { Pool } from "./db";
 import { NeisError } from "./neis/client";
 import type { NeisFetcher } from "./neis/types";
+import { accountRoutes } from "./routes/account";
 import { authRoutes } from "./routes/auth";
 import { eventRoutes } from "./routes/events";
 import { lookupRoutes } from "./routes/lookup";
@@ -18,6 +19,7 @@ export type AppDeps = {
   neis: NeisFetcher;
   verifyGoogle: (credential: string) => Promise<{ sub: string; email: string }>;
   secureCookie: boolean;
+  googleLogin?: boolean; // 지금은 꺼 둔다
   vapidPublicKey: string;
   weather: WeatherApi;
 };
@@ -49,7 +51,8 @@ export function buildApp(deps: AppDeps): Hono {
   app.get("/api/health", (c) => c.json({ ok: true }));
   app.route("/api", schoolRoutes(deps));
   app.route("/api", meRoutes(deps));
-  app.route("/api", authRoutes(deps));
+  app.route("/api", accountRoutes(deps));
+  if (deps.googleLogin) app.route("/api", authRoutes(deps));
   app.route("/api", eventRoutes(deps));
   app.route("/api", lookupRoutes(deps));
   app.route("/api", pushRoutes(deps));

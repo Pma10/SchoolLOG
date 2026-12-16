@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { api } from "./api";
+import { ApiError, api } from "./api";
 import { cache } from "./lib/cache";
 import { offerInstall } from "./lib/install";
 import { useSlide } from "./lib/useSlide";
 import { MeContext } from "./me";
 import Calendar from "./pages/Calendar";
+import Login from "./pages/Login";
 import Meals from "./pages/Meals";
 import Onboarding from "./pages/Onboarding";
 import Settings from "./pages/Settings";
@@ -32,6 +33,7 @@ export default function App() {
   const { pathname } = useLocation();
   const [me, showMe] = useState<Me | null>(() => cache.getMe() ?? null);
   const [error, setError] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const edited = useRef(false); // 사용자가 그 사이 설정을 바꿨으면 늦게 온 서버 응답으로 덮지 않는다
 
@@ -40,18 +42,32 @@ export default function App() {
 
   const setMe = (m: Me) => {
     edited.current = true;
+    setSignedOut(false);
     cache.setMe(m);
     showMe(m);
   };
 
+  // 어느 요청이든 401이면 저장해 둔 화면을 지우고 로그인으로
+  useEffect(() => {
+    const out = () => {
+      cache.clear();
+      showMe(null);
+      setSignedOut(true);
+    };
+    addEventListener("sl:unauthorized", out);
+    return () => removeEventListener("sl:unauthorized", out);
+  }, []);
+
   useEffect(() => {
     (async () => {
-      await api("/api/session", { method: "POST" });
       const fresh = await api<Me>("/api/me");
       if (edited.current) return;
       cache.setMe(fresh);
       showMe(fresh);
-    })().catch((e) => cache.getMe() || setError(e.message)); // 저장해 둔 정보가 있으면 오프라인으로 연다
+    })().catch((e) => {
+      // 저장해 둔 정보가 있으면 오프라인으로 연다
+      if (!(e instanceof ApiError && e.status === 401) && !cache.getMe()) setError(e.message);
+    });
   }, []);
 
   useEffect(() => {
@@ -67,6 +83,7 @@ export default function App() {
   const onboarded = !!(me?.school && me.grade && me.classNm);
   useEffect(() => (onboarded ? offerInstall() : undefined), [onboarded]);
 
+  if (signedOut) return <Login onDone={setMe} />;
   if (error) return <div className="page center"><p>{error}</p><button className="btn" onClick={() => location.reload()}>다시 시도</button></div>;
   if (!me) return <div className="page center muted">불러오는 중…</div>;
   if (!me.school || !me.grade || !me.classNm) return <Onboarding onDone={setMe} />;

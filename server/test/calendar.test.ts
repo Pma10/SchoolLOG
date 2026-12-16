@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
 import { toIcs } from "../src/domain/ics";
-import { client, testDeps } from "./helpers";
+import { client, signup, testDeps } from "./helpers";
 
 const fakeGoogle = async (cred: string) => ({ sub: cred, email: `${cred}@x.com` });
 const at = new Date("2026-12-16T00:00:00Z");
@@ -26,9 +26,9 @@ describe("toIcs", () => {
 });
 
 async function setup() {
-  const app = buildApp(await testDeps({ verifyGoogle: fakeGoogle }));
+  const app = buildApp(await testDeps({ verifyGoogle: fakeGoogle, googleLogin: true }));
   const c = client(app);
-  await c.req("/api/session", { method: "POST" });
+  await signup(c);
   await c.req("/api/events", { method: "POST", json: { date: "2026-12-16", kind: "시험", title: "중간고사", remindDaysBefore: null } });
   return { app, c };
 }
@@ -39,7 +39,7 @@ describe("캘린더 구독 링크", () => {
     expect((await c.req("/api/calendar/link")).body).toEqual({ token: null });
 
     const other = client(app);
-    await other.req("/api/session", { method: "POST" });
+    await signup(other);
     await other.req("/api/events", { method: "POST", json: { date: "2026-12-17", kind: "과제", title: "남의 것", remindDaysBefore: null } });
 
     const { token } = (await c.req("/api/calendar/link", { method: "POST" })).body;
@@ -74,7 +74,7 @@ describe("캘린더 구독 링크", () => {
   it("구글 로그인으로 기존 계정과 합쳐져도 등록해 둔 링크는 계속 된다", async () => {
     const { app, c } = await setup();
     const phone = client(app);
-    await phone.req("/api/session", { method: "POST" });
+    await signup(phone);
     await phone.req("/api/auth/google", { method: "POST", json: { credential: "me" } });
 
     const { token } = (await c.req("/api/calendar/link", { method: "POST" })).body;

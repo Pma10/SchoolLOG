@@ -20,6 +20,7 @@ export async function api<T = unknown>(path: string, { json, headers, ...init }:
     } catch {
       /* 본문이 JSON이 아님 */
     }
+    if (res.status === 401) globalThis.dispatchEvent?.(new Event("sl:unauthorized")); // App이 로그인 화면으로 바꾼다
     throw new ApiError(res.status, message);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;

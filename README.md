@@ -2,11 +2,13 @@
 
 전국 어느 학교든 검색해서 급식·시간표·수행평가 일정을 모바일 캘린더로 보고 푸시 알림을 받는 PWA.
 
+로그인해야 쓸 수 있다. 계정은 아이디·비밀번호이고, 비밀번호 찾기는 없다.
+
 ## 준비
 
 1. `.env.example`을 `.env`로 복사하고 채운다.
    - `NEIS_KEY`: https://open.neis.go.kr 에서 인증키 발급
-   - `GOOGLE_CLIENT_ID`: Google Cloud Console → OAuth 웹 클라이언트 (승인된 자바스크립트 원본에 사이트 주소 추가)
+   - `GOOGLE_CLIENT_ID`: 지금은 비워 둔다 (Google 로그인은 꺼져 있고, 아이디·비밀번호로 가입한다)
    - `VAPID_*`: `npx tsx server/scripts/vapid.ts` 출력 (푸시 알림용)
 2. DB 실행: `docker compose up -d`
 3. `npm install`

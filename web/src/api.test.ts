@@ -32,4 +32,12 @@ describe("api", () => {
     vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
     expect(await api("/api/events/1", { method: "DELETE" })).toBeUndefined();
   });
+
+  it("401이면 앱이 로그인 화면으로 갈 수 있게 알린다", async () => {
+    const dispatch = vi.fn();
+    vi.stubGlobal("dispatchEvent", dispatch);
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 401 }));
+    await api("/api/events").catch(() => {});
+    expect(dispatch.mock.calls.map(([e]) => (e as Event).type)).toEqual(["sl:unauthorized"]);
+  });
 });

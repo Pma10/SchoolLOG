@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import type { AppDeps } from "../app";
-import { findOwner, requireOwner, rowToOwner, setSid, sidOf, type Env } from "../owner";
+import { requireOwner, rowToOwner, type Env } from "../owner";
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "시각은 HH:MM 형식이에요");
 
@@ -28,17 +28,9 @@ const patchSchema = z
 export function meRoutes(deps: AppDeps) {
   const r = new Hono<Env>();
 
-  r.post("/session", async (c) => {
-    const existing = await findOwner(deps, sidOf(c));
-    if (existing) return c.json({ id: existing.id });
-    const { rows } = await deps.db.query("insert into owners default values returning id");
-    setSid(c, deps, rows[0].id);
-    return c.json({ id: rows[0].id });
-  });
-
   r.get("/me", requireOwner(deps), (c) => c.json(c.get("owner")));
 
-  // 탈퇴: 일정·시간표 수정·알림 구독·발송 기록은 외래키 cascade로 함께 지워진다
+  // 탈퇴: 일정·시간표 수정·알림 구독·발송 기록·로그인 세션은 외래키 cascade로 함께 지워진다
   r.delete("/me", requireOwner(deps), async (c) => {
     await deps.db.query("delete from owners where id = $1", [c.get("owner").id]);
     deleteCookie(c, "sid", { path: "/" });

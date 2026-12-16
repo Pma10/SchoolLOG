@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app";
 import { makeWeather, parseForecast, type WeatherApi } from "../src/weather/open-meteo";
-import { client, testDeps } from "./helpers";
+import { client, signup, testDeps } from "./helpers";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -67,7 +67,7 @@ async function setup(weather?: Partial<WeatherApi>, me: object = { school, grade
     neis: async () => [{ ORG_RDNMA: "가상특별시 예시구 견본로 1" }],
   });
   const c = client(buildApp(deps));
-  await c.req("/api/session", { method: "POST" });
+  await signup(c);
   await c.req("/api/me", { method: "PATCH", json: me });
   return { c, api };
 }

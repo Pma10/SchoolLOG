@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app";
 import { NeisError } from "../src/neis/client";
 import type { NeisFetcher } from "../src/neis/types";
-import { client, testDeps } from "./helpers";
+import { client, signup, testDeps } from "./helpers";
 
 const school = { office: "Z10", code: "0000000", name: "예시고등학교", kind: "고등학교" };
 
 async function setup(neis: NeisFetcher, me: object = { school, grade: 2, classNm: "3", allergies: [10] }) {
   const app = buildApp(await testDeps({ neis }));
   const c = client(app);
-  await c.req("/api/session", { method: "POST" });
+  await signup(c);
   await c.req("/api/me", { method: "PATCH", json: me });
   return c;
 }

@@ -4,7 +4,7 @@ import { markConflicts, parseDishes } from "../src/domain/allergy";
 import { eventMessage, mealMessage } from "../src/push/messages";
 import { kstNow, tick } from "../src/push/scheduler";
 import type { Sender } from "../src/push/send";
-import { client, testDeps } from "./helpers";
+import { client, signup, testDeps } from "./helpers";
 
 describe("kstNow", () => {
   it("UTC를 KST 날짜·시각으로 바꾼다", () => {
@@ -141,7 +141,7 @@ describe("push routes", () => {
   it("공개키 조회, 구독 등록(upsert)과 삭제", async () => {
     const app = buildApp(await testDeps());
     const c = client(app);
-    await c.req("/api/session", { method: "POST" });
+    await signup(c);
     expect((await c.req("/api/push/key")).body).toEqual({ publicKey: "test-public-key" });
     const sub = { endpoint: "https://push.example/abc", keys: { p256dh: "k", auth: "a" } };
     expect((await c.req("/api/push", { method: "PUT", json: sub })).status).toBe(200);

@@ -4,17 +4,23 @@ import { purgeCache } from "../src/neis/cache";
 import { testDeps } from "./helpers";
 
 describe("교차 사이트 요청 차단", () => {
-  it("다른 사이트에서 온 POST /api/session은 403이고 쿠키를 심지 않는다", async () => {
+  const signup = (username: string, headers: Record<string, string> = {}) => ({
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify({ username, password: "password1" }),
+  });
+
+  it("다른 사이트에서 온 POST는 403이고 쿠키를 심지 않는다", async () => {
     const app = buildApp(await testDeps());
-    const res = await app.request("/api/session", { method: "POST", headers: { "sec-fetch-site": "cross-site" } });
+    const res = await app.request("/api/signup", signup("cross", { "sec-fetch-site": "cross-site" }));
     expect(res.status).toBe(403);
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 
   it("같은 사이트(same-origin)와 헤더 없는 요청은 통과", async () => {
     const app = buildApp(await testDeps());
-    expect((await app.request("/api/session", { method: "POST", headers: { "sec-fetch-site": "same-origin" } })).status).toBe(200);
-    expect((await app.request("/api/session", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/api/signup", signup("same", { "sec-fetch-site": "same-origin" }))).status).toBe(200);
+    expect((await app.request("/api/signup", signup("plain"))).status).toBe(200);
   });
 
   it("GET은 교차 사이트라도 막지 않는다", async () => {

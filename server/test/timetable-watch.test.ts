@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app";
 import type { Sender } from "../src/push/send";
 import { watchTimetables } from "../src/push/timetable-watch";
-import { client, testDeps } from "./helpers";
+import { client, signup, testDeps } from "./helpers";
 
 // 2026-12-16은 수요일. KST 07:00은 전날 22:00Z, KST 18:00은 당일 09:00Z
 const MORNING = "2026-12-15T22:00:00Z";
@@ -142,7 +142,7 @@ describe("시간표 변동 알림", () => {
 
   it("설정에서 끄고 켤 수 있고 기본은 켜짐", async () => {
     const c = client(buildApp(await testDeps()));
-    await c.req("/api/session", { method: "POST" });
+    await signup(c);
     expect((await c.req("/api/me")).body.ttAlert).toBe(true);
     expect((await c.req("/api/me", { method: "PATCH", json: { ttAlert: false } })).body.ttAlert).toBe(false);
   });

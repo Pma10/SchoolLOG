@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { api } from "../api";
-import GoogleConnect from "../components/GoogleConnect";
-import { GOOGLE_CLIENT_ID } from "../lib/google";
 import type { Me, School } from "../types";
 
 export default function Onboarding({ onDone }: { onDone: (m: Me) => void }) {
@@ -12,7 +10,6 @@ export default function Onboarding({ onDone }: { onDone: (m: Me) => void }) {
   const [classNm, setClassNm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState<Me | null>(null); // 저장이 끝나면 계정 연결을 물어본다
 
   async function search(e: React.FormEvent) {
     e.preventDefault();
@@ -35,24 +32,11 @@ export default function Onboarding({ onDone }: { onDone: (m: Me) => void }) {
     try {
       const { office, code, name, kind } = school;
       const me = await api<Me>("/api/me", { method: "PATCH", json: { school: { office, code, name, kind }, grade, classNm: classNm.trim() } });
-      // 구글 설정 전인 배포본에서는 빈 단계를 보여주지 않는다
-      if (!me.email && (GOOGLE_CLIENT_ID || import.meta.env.DEV)) setSaved(me);
-      else onDone(me);
+      onDone(me);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
-  }
-
-  if (saved) {
-    return (
-      <div className="page">
-        <h1 className="hero">Google 계정을 연결하시겠어요?</h1>
-        <p className="muted">연결하면 휴대폰을 바꾸거나 다른 기기에서도 일정과 설정이 그대로예요. 나중에 설정에서도 연결할 수 있어요.</p>
-        <GoogleConnect />
-        <button type="button" className="btn ghost block" onClick={() => onDone(saved)}>나중에 할게요</button>
-      </div>
-    );
   }
 
   if (school) {
@@ -87,7 +71,7 @@ export default function Onboarding({ onDone }: { onDone: (m: Me) => void }) {
     <div className="page">
       <img className="logo" src="/icon-192.png" alt="SchoolLOG" width={88} height={88} />
       <h1 className="hero">우리 학교를 찾아볼까요?</h1>
-      <p className="muted">로그인 없이 바로 시작할 수 있어요.</p>
+      <p className="muted">급식과 시간표를 보여드릴게요.</p>
       <form className="searchbar" onSubmit={search}>
         <input className="input" type="search" placeholder="학교 이름 (2글자 이상)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="학교 이름" autoFocus />
         <button className="btn primary" disabled={busy || q.trim().length < 2}>검색</button>

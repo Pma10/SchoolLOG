@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
-import { client, testDeps } from "./helpers";
+import { client, signup, testDeps } from "./helpers";
 
 async function twoUsers() {
   const app = buildApp(await testDeps());
   const a = client(app);
   const b = client(app);
-  await a.req("/api/session", { method: "POST" });
-  await b.req("/api/session", { method: "POST" });
+  await signup(a);
+  await signup(b);
   return { a, b };
 }
 

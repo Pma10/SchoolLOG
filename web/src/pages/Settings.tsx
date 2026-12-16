@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api";
 import CalendarLink from "../components/CalendarLink";
-import GoogleConnect from "../components/GoogleConnect";
 import { cache } from "../lib/cache";
 import { installed, installGuide, promptInstall } from "../lib/install";
 import { ask, toast, toastAfterReload } from "../lib/toast";
@@ -61,9 +60,20 @@ export default function Settings() {
     if (await ask("학교와 반을 다시 고를까요?", "다시 고르기")) patch({ school: null, grade: null, classNm: null });
   }
 
+  async function logout() {
+    // 로그아웃한 뒤에 이 기기로 알림이 오지 않게 먼저 끊는다
+    await disablePush().catch(() => {});
+    try {
+      await api("/api/logout", { method: "POST" });
+    } catch (e) {
+      return fail(e);
+    }
+    cache.clear();
+    location.replace("/");
+  }
+
   async function removeAccount() {
-    const title = me.email ? "회원 탈퇴할까요?" : "데이터를 모두 삭제할까요?";
-    const ok = await ask(`${title} 일정·시간표 수정·알림 설정이 지워지고 되돌릴 수 없어요.`, me.email ? "탈퇴하기" : "삭제하기", true);
+    const ok = await ask("회원 탈퇴할까요? 일정·시간표 수정·알림 설정이 지워지고 되돌릴 수 없어요.", "탈퇴하기", true);
     if (!ok) return;
     try {
       await api("/api/me", { method: "DELETE" });
@@ -72,7 +82,7 @@ export default function Settings() {
     }
     await dropPush().catch(() => {});
     cache.clear();
-    toastAfterReload(me.email ? "탈퇴가 완료됐어요" : "데이터를 모두 삭제했어요");
+    toastAfterReload("탈퇴가 완료됐어요");
     location.replace("/");
   }
 
@@ -116,7 +126,7 @@ export default function Settings() {
       <section className="card">
         <h2>알림</h2>
         {push === "unsupported" && needsIosInstall() && (
-          <p className="notice">아이폰은 Safari의 공유 버튼 → <b>홈 화면에 추가</b>로 설치한 뒤 알림을 켤 수 있어요. 설치 전에 아래에서 로그인하면 설정이 그대로 따라와요.</p>
+          <p className="notice">아이폰은 Safari의 공유 버튼 → <b>홈 화면에 추가</b>로 설치한 뒤 알림을 켤 수 있어요. 설치한 앱에서 같은 아이디로 로그인하면 설정이 그대로예요.</p>
         )}
         {push === "unsupported" && !needsIosInstall() && <p className="notice">이 브라우저는 푸시 알림을 지원하지 않아요.</p>}
         {push === "denied" && <p className="notice">브라우저 설정에서 이 사이트의 알림을 허용해주세요.</p>}
@@ -172,17 +182,9 @@ export default function Settings() {
 
       <section className="card">
         <h2>계정</h2>
-        {me.email ? (
-          <p>{me.email} <span className="badge">로그인됨</span></p>
-        ) : (
-          <>
-            <p className="muted small" style={{ marginBottom: 8 }}>
-              로그인하면 기기를 바꿔도 일정과 설정이 따라와요. 로그인하지 않으면 브라우저 데이터를 지울 때 기록이 사라져요.
-            </p>
-            <GoogleConnect key={theme} />
-          </>
-        )}
-        <button className="btn ghost danger block" onClick={removeAccount}>{me.email ? "회원 탈퇴" : "내 데이터 모두 삭제"}</button>
+        <p><strong>{me.username}</strong> <span className="badge">로그인됨</span></p>
+        <button className="btn block" onClick={logout}>로그아웃</button>
+        <button className="btn ghost danger block" onClick={removeAccount}>회원 탈퇴</button>
       </section>
     </div>
   );

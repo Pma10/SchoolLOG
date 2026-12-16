@@ -60,3 +60,8 @@ export function client(app: Hono) {
     },
   };
 }
+
+let seq = 0;
+/** 새 계정을 만들어 c를 로그인 상태로 만든다. */
+export const signup = (c: ReturnType<typeof client>, username = `user${++seq}`) =>
+  c.req("/api/signup", { method: "POST", json: { username, password: "password1" } });

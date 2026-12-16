@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app";
-import { requireOwner, rowToOwner, setSid, type Env } from "../owner";
+import { requireOwner, rowToOwner, startSession, type Env } from "../owner";
 
+// shortcut: Google 로그인은 꺼 둔 상태(deps.googleLogin). 다시 켜기 전에 아이디 계정과 합치는 규칙을 정해야 한다 —
+// 지금 코드는 현재 계정을 지우고 Google 계정으로 옮긴다
 export function authRoutes(deps: AppDeps) {
   const r = new Hono<Env>();
 
@@ -43,7 +45,7 @@ export function authRoutes(deps: AppDeps) {
       }
       const { rows } = await client.query("select * from owners where id = $1", [id]);
       await client.query("commit");
-      setSid(c, deps, id);
+      await startSession(c, deps, id);
       return c.json(rowToOwner(rows[0]));
     } catch (e) {
       await client.query("rollback");

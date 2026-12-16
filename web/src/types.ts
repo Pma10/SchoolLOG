@@ -2,6 +2,7 @@ export type School = { office: string; code: string; name: string; kind: string;
 
 export type Me = {
   id: string;
+  username?: string | null; // 예전에 기기에 저장해 둔 값에는 없다
   googleSub: string | null;
   email: string | null;
   school: Pick<School, "office" | "code" | "name" | "kind"> | null;

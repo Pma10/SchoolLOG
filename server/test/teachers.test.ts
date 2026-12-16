@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
-import { client, testDeps } from "./helpers";
+import { client, signup, testDeps } from "./helpers";
 
 const fakeGoogle = async (cred: string) => ({ sub: cred, email: `${cred}@x.com` });
 
 async function setup() {
-  const app = buildApp(await testDeps({ verifyGoogle: fakeGoogle }));
+  const app = buildApp(await testDeps({ verifyGoogle: fakeGoogle, googleLogin: true }));
   const c = client(app);
-  await c.req("/api/session", { method: "POST" });
+  await signup(c);
   return { app, c };
 }
 const save = (c: ReturnType<typeof client>, teachers: unknown) => c.req("/api/me", { method: "PATCH", json: { teachers } });
@@ -33,7 +33,7 @@ describe("과목별 선생님 이름", () => {
   it("구글 로그인으로 계정이 합쳐지면 이름도 합쳐지고, 기존 계정 값이 우선한다", async () => {
     const { app, c } = await setup();
     const phone = client(app);
-    await phone.req("/api/session", { method: "POST" });
+    await signup(phone);
     await save(phone, { 수학: "원래 선생님" });
     await phone.req("/api/auth/google", { method: "POST", json: { credential: "me" } });
 
