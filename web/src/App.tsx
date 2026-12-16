@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api";
 import { cache } from "./lib/cache";
+import { offerInstall } from "./lib/install";
 import { useSlide } from "./lib/useSlide";
 import { MeContext } from "./me";
 import Calendar from "./pages/Calendar";
@@ -62,6 +63,9 @@ export default function App() {
       window.removeEventListener("offline", update);
     };
   }, []);
+
+  const onboarded = !!(me?.school && me.grade && me.classNm);
+  useEffect(() => (onboarded ? offerInstall() : undefined), [onboarded]);
 
   if (error) return <div className="page center"><p>{error}</p><button className="btn" onClick={() => location.reload()}>다시 시도</button></div>;
   if (!me) return <div className="page center muted">불러오는 중…</div>;

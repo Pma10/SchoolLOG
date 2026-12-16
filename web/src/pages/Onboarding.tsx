@@ -85,6 +85,7 @@ export default function Onboarding({ onDone }: { onDone: (m: Me) => void }) {
 
   return (
     <div className="page">
+      <img className="logo" src="/icon-192.png" alt="SchoolLOG" width={88} height={88} />
       <h1 className="hero">우리 학교를 찾아볼까요?</h1>
       <p className="muted">로그인 없이 바로 시작할 수 있어요.</p>
       <form className="searchbar" onSubmit={search}>

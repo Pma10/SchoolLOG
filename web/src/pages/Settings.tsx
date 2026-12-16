@@ -3,6 +3,7 @@ import { ApiError, api } from "../api";
 import CalendarLink from "../components/CalendarLink";
 import GoogleConnect from "../components/GoogleConnect";
 import { cache } from "../lib/cache";
+import { installed, installGuide, promptInstall } from "../lib/install";
 import { ask, toast, toastAfterReload } from "../lib/toast";
 import { makeQueue } from "../lib/queue";
 import { getTheme, setTheme } from "../lib/theme";
@@ -14,6 +15,7 @@ export default function Settings() {
   const { me, setMe } = useMe();
   const [push, setPush] = useState<PushState | "loading">("loading");
   const [theme, setThemeState] = useState(getTheme);
+  const [guide, setGuide] = useState("");
 
   // 설정 변경은 순서대로 하나씩 보낸다. 빠르게 연타해도 앞선 선택이 덮어써지지 않게.
   const queue = useRef(makeQueue()).current;
@@ -42,6 +44,14 @@ export default function Settings() {
         const r = await enablePush();
         setPush(r === "ok" ? "on" : r);
       }
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function install() {
+    try {
+      if (!(await promptInstall())) setGuide(installGuide(navigator.userAgent, navigator.maxTouchPoints));
     } catch (e) {
       fail(e);
     }
@@ -134,6 +144,15 @@ export default function Settings() {
           <input className="input" type="time" value={me.remindTime} onChange={(e) => e.target.value && patch({ remindTime: e.target.value })} />
         </label>
       </section>
+
+      {!installed() && (
+        <section className="card">
+          <h2>앱 설치</h2>
+          <p className="muted small">홈 화면에 추가하면 앱처럼 바로 열 수 있어요.</p>
+          <button className="btn block" onClick={install}>홈 화면에 설치하기</button>
+          {guide && <p className="notice" role="status">{guide}</p>}
+        </section>
+      )}
 
       <section className="card">
         <h2>캘린더 연동</h2>

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import Toaster from "./components/Toaster";
+import { captureInstallPrompt } from "./lib/install";
 import { installSprings } from "./lib/spring";
 import { getTheme, setTheme } from "./lib/theme";
 import "./tokens.css";
@@ -10,6 +11,7 @@ import "./styles.css";
 
 setTheme(getTheme());
 installSprings();
+captureInstallPrompt();
 // iOS Safari는 터치 리스너가 있어야 :active(눌림)가 바로 보인다
 document.addEventListener("touchstart", () => {}, { passive: true });
 

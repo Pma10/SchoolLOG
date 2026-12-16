@@ -285,3 +285,5 @@ a.btn { display: flex; align-items: center; justify-content: center; text-decora
 *::-webkit-scrollbar { display: none; }
 
 .tt-teacher, .periods .teacher { display: block; font-size: 11px; font-weight: normal; color: var(--color-text-secondary); }
+
+.logo { align-self: flex-start; border-radius: 22%; box-shadow: var(--shadow-glass); }
