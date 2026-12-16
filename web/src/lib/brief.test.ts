@@ -118,6 +118,12 @@ describe("시간표 줄", () => {
     expect(text(buildBrief({ now: wed(), lessons: [] }), 0)).toBe("오늘 시간표가 없어요");
     expect(text(buildBrief({ now: sat, lessons: [] }), 0)).toBe("주말이에요, 수업이 없어요");
   });
+
+  it("viewDate가 다음 등교일이면 그 날 기준으로 안내한다", () => {
+    const fri = new Date(2026, 11, 18, 18, 0);
+    const items = buildBrief({ now: fri, viewDate: "2026-12-21", meals: [], lessons: [] });
+    expect(items.map((i) => i.text)).toEqual(["월요일은 급식 정보가 없어요", "월요일 시간표가 없어요"]);
+  });
 });
 
 describe("greeting", () => {

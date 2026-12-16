@@ -36,6 +36,19 @@ export function schoolDay(ymd: string, n: 1 | -1): string {
   return toYmd(d);
 }
 
+/** 첫 화면에 보여줄 날짜. 18시가 지나면 오늘 일정이 끝난 것으로 보고 다음 등교일을 보여준다. */
+export function homeDate(now: Date): string {
+  const today = toYmd(now);
+  return now.getHours() >= 18 ? schoolDay(today, 1) : today;
+}
+
+/** "오늘", "내일", 그 밖에는 "월요일"처럼 요일 이름. */
+export function dayLabel(date: string, now: Date): string {
+  if (date === toYmd(now)) return "오늘";
+  if (date === toYmd(addDays(now, 1))) return "내일";
+  return `${WEEKDAYS[parseYmd(date).getDay()]}요일`;
+}
+
 /** 그 달을 덮는 일~토 주 단위 그리드 범위. */
 export function monthGridRange(d: Date): { from: string; to: string } {
   const first = new Date(d.getFullYear(), d.getMonth(), 1);

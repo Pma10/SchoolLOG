@@ -1,11 +1,13 @@
 import { MEAL_NAMES, type Event, type Lesson, type Meal, type Weather } from "../types";
-import { addDays, parseYmd, toYmd } from "./dates";
+import { addDays, dayLabel, parseYmd, toYmd } from "./dates";
 
 export type BriefItem = { icon: string; text: string; tone?: "warn" };
 
 /** undefined는 "아직 불러오는 중/실패"라 해당 줄을 만들지 않는다. */
 export type BriefInput = {
   now: Date;
+  /** 화면에 보여줄 날짜(YYYY-MM-DD). 없으면 오늘. 급식·시간표 요일과 빈 화면 문구에 쓴다. */
+  viewDate?: string;
   weather?: Weather | null;
   events?: Event[];
   meals?: Meal[];
@@ -66,9 +68,9 @@ function eventsItem(events: Event[], now: Date): BriefItem {
 
 const BASIC = /(밥|김치|깍두기|단무지|우유|요구르트|요거트)$/; // 매일 나오는 기본 찬은 요약에서 뺀다
 
-function mealItems(meals: Meal[], hide: boolean, weekend: boolean): BriefItem[] {
+function mealItems(meals: Meal[], hide: boolean, weekend: boolean, label: string): BriefItem[] {
   const meal = meals.find((m) => m.mealType === 2) ?? meals[0];
-  if (!meal) return weekend ? [] : [{ icon: "🍱", text: "오늘은 급식 정보가 없어요" }];
+  if (!meal) return weekend ? [] : [{ icon: "🍱", text: `${label}은 급식 정보가 없어요` }];
 
   const shown = hide ? meal.dishes.filter((d) => !d.conflict) : meal.dishes;
   const main = shown.filter((d) => !BASIC.test(d.name));
@@ -80,19 +82,22 @@ function mealItems(meals: Meal[], hide: boolean, weekend: boolean): BriefItem[] 
   return items;
 }
 
-function lessonItem(lessons: Lesson[], weekend: boolean): BriefItem {
-  if (!lessons.length) return weekend ? { icon: "🎉", text: "주말이에요, 수업이 없어요" } : { icon: "📚", text: "오늘 시간표가 없어요" };
+function lessonItem(lessons: Lesson[], weekend: boolean, label: string): BriefItem {
+  if (!lessons.length) return weekend ? { icon: "🎉", text: "주말이에요, 수업이 없어요" } : { icon: "📚", text: `${label} 시간표가 없어요` };
   const sorted = [...lessons].sort((a, b) => a.period - b.period);
   return { icon: "📚", text: `${Math.max(...sorted.map((l) => l.period))}교시 · ${sorted.map((l) => l.subject).join(" · ")}` };
 }
 
 /** 오늘 브리프: 날씨 → 일정 → 급식 → 시간표 순. */
-export function buildBrief({ now, weather, events, meals, lessons, allergyHide = false }: BriefInput): BriefItem[] {
-  const weekend = now.getDay() === 0 || now.getDay() === 6;
+export function buildBrief({ now, viewDate, weather, events, meals, lessons, allergyHide = false }: BriefInput): BriefItem[] {
+  const shown = viewDate ?? toYmd(now);
+  const day = parseYmd(shown);
+  const weekend = day.getDay() === 0 || day.getDay() === 6;
+  const label = dayLabel(shown, now);
   return [
     ...(weather ? [weatherItem(weather, now)] : []),
     ...(events ? [eventsItem(events, now)] : []),
-    ...(meals ? mealItems(meals, allergyHide, weekend) : []),
-    ...(lessons ? [lessonItem(lessons, weekend)] : []),
+    ...(meals ? mealItems(meals, allergyHide, weekend, label) : []),
+    ...(lessons ? [lessonItem(lessons, weekend, label)] : []),
   ];
 }

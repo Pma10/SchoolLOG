@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import MealView from "../components/MealView";
-import { addDays, koDate, parseYmd, toYmd } from "../lib/dates";
+import { addDays, dayLabel, homeDate, koDate, parseYmd, toYmd } from "../lib/dates";
 import { useFetch } from "../lib/useFetch";
 import { teacherKey } from "../lib/teacher";
 import { useMe } from "../me";
@@ -11,15 +11,20 @@ export default function Today() {
   const { me } = useMe();
   const now = new Date();
   const today = toYmd(now);
-  const weekend = now.getDay() === 0 || now.getDay() === 6;
-  const meals = useFetch<Meal[]>(`/api/meals?from=${today}&to=${today}`);
-  const lessons = useFetch<Lesson[]>(`/api/timetable?from=${today}&to=${today}`);
+  // 18시가 지나면 오늘 일정이 끝난 것으로 보고 다음 등교일을 보여준다
+  const viewDate = homeDate(now);
+  const viewDay = parseYmd(viewDate);
+  const label = dayLabel(viewDate, now);
+  const weekend = viewDay.getDay() === 0 || viewDay.getDay() === 6;
+  const meals = useFetch<Meal[]>(`/api/meals?from=${viewDate}&to=${viewDate}`);
+  const lessons = useFetch<Lesson[]>(`/api/timetable?from=${viewDate}&to=${viewDate}`);
   const events = useFetch<Event[]>(`/api/events?from=${today}&to=${toYmd(addDays(now, 7))}`);
   // 날짜를 붙여 어제 저장한 예보가 오늘 것처럼 보이지 않게 한다. 실패해도 브리프에서 날씨 줄만 빠진다.
   const weather = useFetch<Weather>(`/api/weather?d=${today}`);
 
   const brief = buildBrief({
     now,
+    viewDate,
     weather: weather.data ?? undefined,
     events: events.data ?? undefined,
     meals: meals.data ?? undefined,
@@ -31,14 +36,14 @@ export default function Today() {
   return (
     <div className="page">
       <div>
-        <h1 className="hero">{koDate(now)}</h1>
+        <h1 className="hero">{koDate(viewDay)}</h1>
         <p className="muted">{me.school?.name} {me.grade}학년 {me.classNm}반</p>
       </div>
 
-      <section className="card brief" aria-label="오늘의 브리프">
+      <section className="card brief" aria-label={`${label}의 브리프`}>
         <div className="brief-head">
           <h2>{greeting(now)}</h2>
-          <span className="muted small">오늘의 브리프{weather.data && ` · ${weather.data.place} 날씨`}</span>
+          <span className="muted small">{label}의 브리프{weather.data && ` · ${weather.data.place} 날씨`}</span>
         </div>
         <ul className="brief-list">
           {brief.map((it, i) => (
@@ -52,7 +57,7 @@ export default function Today() {
       </section>
 
       <section className="card">
-        <h2>오늘 시간표</h2>
+        <h2>{label} 시간표</h2>
         {lessons.error ? <p className="error">{lessons.error}</p>
           : lessons.data?.length ? (
             <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
@@ -64,11 +69,11 @@ export default function Today() {
                 </li>
               ))}
             </ol>
-          ) : <p className="empty">{lessons.loading ? "불러오는 중…" : weekend ? "주말이에요 🎉" : "오늘 시간표가 없어요"}</p>}
+          ) : <p className="empty">{lessons.loading ? "불러오는 중…" : weekend ? "주말이에요 🎉" : `${label} 시간표가 없어요`}</p>}
       </section>
 
       <section className="card">
-        <h2>오늘 급식</h2>
+        <h2>{label} 급식</h2>
         {meals.error ? <p className="error">{meals.error}</p>
           : meals.loading && !meals.data ? <p className="empty">불러오는 중…</p>
           : <MealView meals={meals.data ?? []} hide={me.allergyHide} />}

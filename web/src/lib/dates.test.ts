@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, eachDay, monthGridRange, parseYmd, toYmd, weekRange } from "./dates";
+import { addDays, dayLabel, eachDay, homeDate, monthGridRange, parseYmd, toYmd, weekRange } from "./dates";
 
 describe("dates", () => {
   it("toYmd/parseYmd는 로컬 날짜로 왕복한다", () => {
@@ -34,5 +34,19 @@ describe("dates", () => {
       const r = monthGridRange(new Date(2026, m, 1));
       expect(eachDay(r.from, r.to).length).toBeLessThanOrEqual(42);
     }
+  });
+
+  it("homeDate는 18시 전에는 오늘, 이후에는 다음 등교일", () => {
+    expect(homeDate(new Date(2026, 11, 16, 17, 59))).toBe("2026-12-16");
+    expect(homeDate(new Date(2026, 11, 16, 18, 0))).toBe("2026-12-17");
+    expect(homeDate(new Date(2026, 11, 18, 18, 0))).toBe("2026-12-21"); // 금요일 저녁 → 월요일
+    expect(homeDate(new Date(2026, 11, 19, 18, 0))).toBe("2026-12-21"); // 토요일 저녁 → 월요일
+  });
+
+  it("dayLabel은 오늘·내일, 그 밖에는 요일 이름", () => {
+    const fri = new Date(2026, 11, 18, 18, 0);
+    expect(dayLabel("2026-12-18", fri)).toBe("오늘");
+    expect(dayLabel("2026-12-19", fri)).toBe("내일");
+    expect(dayLabel("2026-12-21", fri)).toBe("월요일");
   });
 });
