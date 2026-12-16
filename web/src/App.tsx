@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState } from "react";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { api } from "./api";
+import { cache } from "./lib/cache";
+import { useSlide } from "./lib/useSlide";
+import { MeContext } from "./me";
+import Calendar from "./pages/Calendar";
+import Meals from "./pages/Meals";
+import Onboarding from "./pages/Onboarding";
+import Settings from "./pages/Settings";
+import Timetable from "./pages/Timetable";
+import Today from "./pages/Today";
+import type { Me } from "./types";
+
+const ICONS: Record<string, string> = {
+  "/": "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  "/calendar": "M4 5h16v15H4zM4 10h16M8 3v4M16 3v4",
+  "/meals": "M6 3v8a2 2 0 0 0 2 2v8M10 3v8M18 3c-2 2-2 6 0 8v10",
+  "/timetable": "M4 4h16v16H4zM4 10h16M4 15h16M10 4v16",
+  "/settings": "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 1-2-1-1-2h-4l-1 2-2 1-2-1-2 4 2 1v2l-2 1 2 4 2-1 2 1 1 2h4l1-2 2-1 2 1 2-4-2-1z",
+};
+const TABS = [
+  ["/", "오늘"],
+  ["/calendar", "캘린더"],
+  ["/meals", "급식"],
+  ["/timetable", "시간표"],
+  ["/settings", "설정"],
+] as const;
+
+export default function App() {
+  const { pathname } = useLocation();
+  const [me, showMe] = useState<Me | null>(() => cache.getMe() ?? null);
+  const [error, setError] = useState("");
+  const [online, setOnline] = useState(navigator.onLine);
+  const edited = useRef(false); // 사용자가 그 사이 설정을 바꿨으면 늦게 온 서버 응답으로 덮지 않는다
+
+  const tab = Math.max(0, TABS.findIndex(([to]) => to === pathname));
+  const slide = useSlide(String(tab));
+
+  const setMe = (m: Me) => {
+    edited.current = true;
+    cache.setMe(m);
+    showMe(m);
+  };
+
+  useEffect(() => {
+    (async () => {
+      await api("/api/session", { method: "POST" });
+      const fresh = await api<Me>("/api/me");
+      if (edited.current) return;
+      cache.setMe(fresh);
+      showMe(fresh);
+    })().catch((e) => cache.getMe() || setError(e.message)); // 저장해 둔 정보가 있으면 오프라인으로 연다
+  }, []);
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  if (error) return <div className="page center"><p>{error}</p><button className="btn" onClick={() => location.reload()}>다시 시도</button></div>;
+  if (!me) return <div className="page center muted">불러오는 중…</div>;
+  if (!me.school || !me.grade || !me.classNm) return <Onboarding onDone={setMe} />;
+
+  return (
+    <MeContext.Provider value={{ me, setMe }}>
+      <div className="app">
+        {!online && <p className="offline" role="status">오프라인이에요. 저장해 둔 내용을 보여드려요.</p>}
+        <div key={pathname} className={slide}>
+        <Routes>
+          <Route path="/" element={<Today />} />
+          <Route path="/calendar" element={<Calendar />} />
+          <Route path="/meals" element={<Meals />} />
+          <Route path="/timetable" element={<Timetable />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        </div>
+        <nav className="tabbar" aria-label="주 메뉴" data-dir={slide} style={{ "--i": tab } as React.CSSProperties}>
+          <span className="tab-pill" aria-hidden="true" />
+          {TABS.map(([to, label]) => (
+            <NavLink key={to} to={to} end className={({ isActive }) => "tab" + (isActive ? " active" : "")}>
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={ICONS[to]} />
+              </svg>
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+    </MeContext.Provider>
+  );
+}

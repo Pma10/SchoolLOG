@@ -1,0 +1,98 @@
+import { Link } from "react-router-dom";
+import MealView from "../components/MealView";
+import { addDays, koDate, parseYmd, toYmd } from "../lib/dates";
+import { useFetch } from "../lib/useFetch";
+import { teacherKey } from "../lib/teacher";
+import { useMe } from "../me";
+import { buildBrief, greeting } from "../lib/brief";
+import type { Event, Lesson, Meal, Weather } from "../types";
+
+export default function Today() {
+  const { me } = useMe();
+  const now = new Date();
+  const today = toYmd(now);
+  const weekend = now.getDay() === 0 || now.getDay() === 6;
+  const meals = useFetch<Meal[]>(`/api/meals?from=${today}&to=${today}`);
+  const lessons = useFetch<Lesson[]>(`/api/timetable?from=${today}&to=${today}`);
+  const events = useFetch<Event[]>(`/api/events?from=${today}&to=${toYmd(addDays(now, 7))}`);
+  // 날짜를 붙여 어제 저장한 예보가 오늘 것처럼 보이지 않게 한다. 실패해도 브리프에서 날씨 줄만 빠진다.
+  const weather = useFetch<Weather>(`/api/weather?d=${today}`);
+
+  const brief = buildBrief({
+    now,
+    weather: weather.data ?? undefined,
+    events: events.data ?? undefined,
+    meals: meals.data ?? undefined,
+    lessons: lessons.data ?? undefined,
+    allergyHide: me.allergyHide,
+  });
+  const pending = weather.loading || events.loading || meals.loading || lessons.loading;
+
+  return (
+    <div className="page">
+      <div>
+        <h1 className="hero">{koDate(now)}</h1>
+        <p className="muted">{me.school?.name} {me.grade}학년 {me.classNm}반</p>
+      </div>
+
+      <section className="card brief" aria-label="오늘의 브리프">
+        <div className="brief-head">
+          <h2>{greeting(now)}</h2>
+          <span className="muted small">오늘의 브리프{weather.data && ` · ${weather.data.place} 날씨`}</span>
+        </div>
+        <ul className="brief-list">
+          {brief.map((it, i) => (
+            <li key={i} className={"brief-item" + (it.tone === "warn" ? " warn" : "")}>
+              <span className="brief-icon" aria-hidden="true">{it.icon}</span>
+              <span>{it.text}</span>
+            </li>
+          ))}
+          {pending && <li className="brief-item" aria-hidden="true"><span className="skeleton" /></li>}
+        </ul>
+      </section>
+
+      <section className="card">
+        <h2>오늘 시간표</h2>
+        {lessons.error ? <p className="error">{lessons.error}</p>
+          : lessons.data?.length ? (
+            <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
+              {lessons.data.map((l) => (
+                <li key={l.period} className="lesson">
+                  <span className="no" aria-label={`${l.period}교시`}>{l.period}</span>
+                  <strong>{l.subject}</strong>
+                  {me.teachers?.[teacherKey(l.subject)] && <span className="muted small">{me.teachers[teacherKey(l.subject)]}</span>}
+                </li>
+              ))}
+            </ol>
+          ) : <p className="empty">{lessons.loading ? "불러오는 중…" : weekend ? "주말이에요 🎉" : "오늘 시간표가 없어요"}</p>}
+      </section>
+
+      <section className="card">
+        <h2>오늘 급식</h2>
+        {meals.error ? <p className="error">{meals.error}</p>
+          : meals.loading && !meals.data ? <p className="empty">불러오는 중…</p>
+          : <MealView meals={meals.data ?? []} hide={me.allergyHide} />}
+      </section>
+
+      <section className="card">
+        <div className="row"><h2>다가오는 일정</h2><Link to="/calendar" className="small tap">캘린더</Link></div>
+        {events.error ? <p className="error">{events.error}</p>
+          : events.data?.length ? (
+            events.data.map((e) => {
+              const d = Math.round((parseYmd(e.date).getTime() - parseYmd(today).getTime()) / 864e5);
+              return (
+                <div key={e.id} className="event-row">
+                  <span className={"dot " + e.kind} />
+                  <div className="grow">
+                    <div className="t">{e.subject} {e.title}</div>
+                    <div className="muted small">{e.kind}</div>
+                  </div>
+                  <span className="badge">{d === 0 ? "D-DAY" : `D-${d}`}</span>
+                </div>
+              );
+            })
+          ) : <p className="empty">{events.loading ? "불러오는 중…" : "7일 안에 일정이 없어요"}</p>}
+      </section>
+    </div>
+  );
+}
