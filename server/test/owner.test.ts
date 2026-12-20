@@ -22,18 +22,18 @@ describe("/api/me", () => {
     const school = { office: "Z10", code: "0000000", name: "예시고등학교", kind: "고등학교" };
     const patch = await c.req("/api/me", {
       method: "PATCH",
-      json: { school, grade: 2, classNm: "3", allergies: [6, 5, 5], allergyHide: true, mealTime: "08:00" },
+      json: { school, grade: 2, classNm: "3", allergies: [6, 5, 5], allergyHide: true, mealTime: "08:00", periodStart: "08:30" },
     });
     expect(patch.status).toBe(200);
     const me = (await c.req("/api/me")).body;
-    expect(me).toMatchObject({ school, grade: 2, classNm: "3", allergies: [5, 6], allergyHide: true, mealTime: "08:00", remindTime: "19:00" });
+    expect(me).toMatchObject({ school, grade: 2, classNm: "3", allergies: [5, 6], allergyHide: true, mealTime: "08:00", periodStart: "08:30", remindTime: "19:00" });
   });
 
   it("잘못된 값은 400", async () => {
     const { app } = await setup();
     const c = client(app);
     await signup(c);
-    for (const bad of [{ allergies: [1, 19] }, { grade: 9 }, { mealTime: "25:00" }, { nope: 1 }]) {
+    for (const bad of [{ allergies: [1, 19] }, { grade: 9 }, { mealTime: "25:00" }, { periodStart: "8:30" }, { nope: 1 }]) {
       expect((await c.req("/api/me", { method: "PATCH", json: bad })).status).toBe(400);
     }
   });

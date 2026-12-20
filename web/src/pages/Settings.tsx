@@ -15,6 +15,10 @@ export default function Settings() {
   const [push, setPush] = useState<PushState | "loading">("loading");
   const [theme, setThemeState] = useState(getTheme);
   const [guide, setGuide] = useState("");
+  const [curPw, setCurPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [pwAgain, setPwAgain] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
 
   // 설정 변경은 순서대로 하나씩 보낸다. 빠르게 연타해도 앞선 선택이 덮어써지지 않게.
   const queue = useRef(makeQueue()).current;
@@ -72,6 +76,22 @@ export default function Settings() {
     location.replace("/");
   }
 
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPw !== pwAgain) return toast("새 비밀번호가 서로 달라요");
+    setPwBusy(true);
+    try {
+      await api("/api/password/change", { method: "POST", json: { current: curPw, password: newPw } });
+      setCurPw("");
+      setNewPw("");
+      setPwAgain("");
+      toast("비밀번호를 바꿨어요. 다른 기기에서는 다시 로그인해야 해요");
+    } catch (err) {
+      fail(err);
+    }
+    setPwBusy(false);
+  }
+
   async function removeAccount() {
     const ok = await ask("회원 탈퇴할까요? 일정·시간표 수정·알림 설정이 지워지고 되돌릴 수 없어요.", "탈퇴하기", true);
     if (!ok) return;
@@ -106,6 +126,15 @@ export default function Settings() {
           </div>
           <button className="btn" onClick={changeSchool}>바꾸기</button>
         </div>
+      </section>
+
+      <section className="card">
+        <h2>시간표</h2>
+        <label className="field">
+          <span className="label">1교시 시작 시각</span>
+          <input className="input" type="time" value={me.periodStart ?? "08:40"} onChange={(e) => e.target.value && patch({ periodStart: e.target.value })} />
+          <span className="muted small">오늘 화면에서 지금 수업을 표시할 때 써요.</span>
+        </label>
       </section>
 
       <section className="card">
@@ -178,6 +207,25 @@ export default function Settings() {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="card">
+        <h2>비밀번호 변경</h2>
+        <form className="stack" style={{ gap: 12 }} onSubmit={changePassword}>
+          <label className="field">
+            <span className="label">현재 비밀번호</span>
+            <input className="input" type="password" autoComplete="current-password" maxLength={128} value={curPw} onChange={(e) => setCurPw(e.target.value)} required />
+          </label>
+          <label className="field">
+            <span className="label">새 비밀번호</span>
+            <input className="input" type="password" autoComplete="new-password" maxLength={128} placeholder="8자 이상" value={newPw} onChange={(e) => setNewPw(e.target.value)} required />
+          </label>
+          <label className="field">
+            <span className="label">새 비밀번호 확인</span>
+            <input className="input" type="password" autoComplete="new-password" maxLength={128} value={pwAgain} onChange={(e) => setPwAgain(e.target.value)} required />
+          </label>
+          <button className="btn primary block" disabled={pwBusy || !curPw || newPw.length < 8}>비밀번호 변경</button>
+        </form>
       </section>
 
       <section className="card">

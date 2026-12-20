@@ -29,14 +29,27 @@ const layout = (preview: string, title: string, content: string) => `<!doctype h
 
 const paragraph = (text: string) => `<p style="margin:0;font-size:15px;line-height:1.7;color:#48484e;">${text}</p>`;
 
+const codeBox = (code: string, minutes: number, action: string) =>
+  `<div style="margin:0 0 20px;padding:22px 12px;border-radius:16px;background:#f3eeff;text-align:center;font-size:36px;font-weight:700;letter-spacing:10px;color:#6d28d9;">${code}</div>
+      ${paragraph(`${action}<br><b style="color:#1c1c1e;">${minutes}분</b> 동안만 쓸 수 있어요.`)}`;
+
 export const codeMail = (code: string, minutes: number): Mail => ({
   subject: "[SchoolLOG] 인증번호",
   text: `인증번호는 ${code} 예요. ${minutes}분 안에 입력해 주세요.\n${IGNORE}`,
   html: layout(
     `인증번호 ${code} · ${minutes}분 안에 입력해 주세요`,
     "가입 인증번호를 알려드려요",
-    `<div style="margin:0 0 20px;padding:22px 12px;border-radius:16px;background:#f3eeff;text-align:center;font-size:36px;font-weight:700;letter-spacing:10px;color:#6d28d9;">${code}</div>
-      ${paragraph(`가입 화면에 이 번호를 입력해 주세요.<br><b style="color:#1c1c1e;">${minutes}분</b> 동안만 쓸 수 있어요.`)}`,
+    codeBox(code, minutes, "가입 화면에 이 번호를 입력해 주세요."),
+  ),
+});
+
+export const resetMail = (code: string, minutes: number): Mail => ({
+  subject: "[SchoolLOG] 비밀번호 재설정",
+  text: `비밀번호 재설정 번호는 ${code} 예요. ${minutes}분 안에 입력해 주세요.\n${IGNORE}`,
+  html: layout(
+    `비밀번호 재설정 번호 ${code} · ${minutes}분 안에 입력해 주세요`,
+    "비밀번호를 다시 정할 수 있어요",
+    codeBox(code, minutes, "비밀번호 찾기 화면에 이 번호를 입력해 주세요."),
   ),
 });
 

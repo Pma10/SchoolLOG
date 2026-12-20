@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
-import { client, lastCode, signup, testDeps } from "./helpers";
+import { client, lastCode, mailbox, signup, testDeps } from "./helpers";
 
 async function setup() {
   const deps = await testDeps();
@@ -102,6 +102,81 @@ describe("로그인·로그아웃", () => {
     const c = client(app);
     for (let i = 0; i < 10; i++) expect((await post(c, "/api/login", { username: "nobody", password: "password1" })).status).toBe(401);
     expect((await post(c, "/api/login", { username: "nobody", password: "password1" })).status).toBe(429);
+  });
+});
+
+describe("비밀번호 재설정", () => {
+  it("가입한 이메일로 받은 번호를 넣어야 새 비밀번호로 바뀌고, 이전 세션은 끊긴다", async () => {
+    const { app } = await setup();
+    const phone = client(app);
+    const laptop = client(app);
+    await verified(phone, "forgot", "password1");
+    await post(laptop, "/api/login", { username: "forgot", password: "password1" });
+    mailbox.clear();
+
+    expect((await post(client(app), "/api/password/code", { email: "forgot@test.kr" })).status).toBe(200);
+    const code = lastCode("forgot@test.kr");
+    const wrong = code === "000000" ? "000001" : "000000";
+    expect((await post(client(app), "/api/password/reset", { email: "forgot@test.kr", code: wrong, password: "password2" })).status).toBe(400);
+
+    const me = client(app);
+    const res = await post(me, "/api/password/reset", { email: "forgot@test.kr", code, password: "password2" });
+    expect(res.status).toBe(200);
+    expect(res.body.username).toBe("forgot");
+    expect((await me.req("/api/me")).status).toBe(200); // 바로 로그인된다
+
+    // 번호는 한 번만 쓴다
+    expect((await post(client(app), "/api/password/reset", { email: "forgot@test.kr", code, password: "password3" })).status).toBe(400);
+    // 이전 비밀번호와 세션은 못 쓴다
+    expect((await post(client(app), "/api/login", { username: "forgot", password: "password1" })).status).toBe(401);
+    expect((await phone.req("/api/me")).status).toBe(401);
+    expect((await laptop.req("/api/me")).status).toBe(401);
+    expect((await post(client(app), "/api/login", { username: "forgot", password: "password2" })).status).toBe(200);
+  });
+
+  it("가입하지 않은 이메일도 응답은 같고 메일을 보내지 않는다", async () => {
+    const { app } = await setup();
+    const res = await post(client(app), "/api/password/code", { email: "nobody@test.kr" });
+    expect(res.status).toBe(200);
+    expect(mailbox.get("nobody@test.kr")).toBeUndefined();
+  });
+
+  it("재설정 번호는 가입에 쓸 수 없다", async () => {
+    const { app } = await setup();
+    await verified(client(app), "purpose", "password1");
+    mailbox.clear();
+    await post(client(app), "/api/password/code", { email: "purpose@test.kr" });
+    const signupRes = await post(client(app), "/api/signup", { username: "another", password: "password1", email: "purpose@test.kr", code: lastCode("purpose@test.kr") });
+    expect(signupRes.status).toBe(400);
+  });
+});
+
+describe("비밀번호 변경", () => {
+  it("현재 비밀번호가 맞아야 바꾸고, 바꾸면 다른 기기 세션은 끊긴다", async () => {
+    const { app } = await setup();
+    const phone = client(app);
+    const laptop = client(app);
+    await signup(phone, "changepw");
+    await post(laptop, "/api/login", { username: "changepw", password: "password1" });
+
+    const wrong = await post(phone, "/api/password/change", { current: "wrongpass", password: "password2" });
+    expect(wrong.status).toBe(400); // 401이면 화면이 로그아웃된다
+    expect((await phone.req("/api/me")).status).toBe(200);
+
+    const ok = await post(phone, "/api/password/change", { current: "password1", password: "password2" });
+    expect(ok.status).toBe(200);
+    expect((await phone.req("/api/me")).status).toBe(200);
+    expect((await laptop.req("/api/me")).status).toBe(401);
+    expect((await post(client(app), "/api/login", { username: "changepw", password: "password1" })).status).toBe(401);
+    expect((await post(client(app), "/api/login", { username: "changepw", password: "password2" })).status).toBe(200);
+  });
+
+  it("로그인하지 않으면 401, 새 비밀번호가 짧으면 400", async () => {
+    const { app } = await setup();
+    expect((await post(client(app), "/api/password/change", { current: "password1", password: "password2" })).status).toBe(401);
+    const c = client(app);
+    await signup(c, "shortpw2");
+    expect((await post(c, "/api/password/change", { current: "password1", password: "short" })).status).toBe(400);
   });
 });
 

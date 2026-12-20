@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import MealView from "../components/MealView";
+import { currentLesson, DEFAULT_START } from "../lib/bell";
 import { addDays, dayLabel, homeDate, koDate, parseYmd, toYmd } from "../lib/dates";
 import { useFetch } from "../lib/useFetch";
 import { teacherKey } from "../lib/teacher";
@@ -9,7 +11,11 @@ import type { Event, Lesson, Meal, Weather } from "../types";
 
 export default function Today() {
   const { me } = useMe();
-  const now = new Date();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(id);
+  }, []);
   const today = toYmd(now);
   // 18시가 지나면 오늘 일정이 끝난 것으로 보고 다음 등교일을 보여준다
   const viewDate = homeDate(now);
@@ -32,6 +38,7 @@ export default function Today() {
     allergyHide: me.allergyHide,
   });
   const pending = weather.loading || events.loading || meals.loading || lessons.loading;
+  const current = currentLesson(lessons.data ?? [], now, me.periodStart ?? DEFAULT_START);
 
   return (
     <div className="page">
@@ -57,15 +64,16 @@ export default function Today() {
       </section>
 
       <section className="card">
-        <h2>{label} 시간표</h2>
+        <div className="row"><h2>{label} 시간표</h2>{current && <span className="badge">지금 {current.period}교시</span>}</div>
         {lessons.error ? <p className="error">{lessons.error}</p>
           : lessons.data?.length ? (
             <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
               {lessons.data.map((l) => (
-                <li key={l.period} className="lesson">
+                <li key={l.period} className={"lesson" + (current?.period === l.period ? " now" : "")}>
                   <span className="no" aria-label={`${l.period}교시`}>{l.period}</span>
                   <strong>{l.subject}</strong>
                   {me.teachers?.[teacherKey(l.subject)] && <span className="muted small">{me.teachers[teacherKey(l.subject)]}</span>}
+                  {current?.period === l.period && <span className="badge lesson-left">{current.left}분 남음</span>}
                 </li>
               ))}
             </ol>

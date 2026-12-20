@@ -15,6 +15,7 @@ export type Owner = {
   allergyHide: boolean;
   mealTime: string | null;
   remindTime: string;
+  periodStart: string;
   ttAlert: boolean; // 시간표 변동 알림
   teachers: Record<string, string>; // 과목 → 선생님
 };
@@ -37,6 +38,7 @@ export const rowToOwner = (r: Row): Owner => ({
   allergyHide: r.allergy_hide,
   mealTime: r.meal_time,
   remindTime: r.remind_time,
+  periodStart: r.period_start,
   ttAlert: r.tt_alert,
   teachers: r.teachers,
 });

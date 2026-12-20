@@ -18,6 +18,7 @@ const patchSchema = z
     ttAlert: z.boolean(),
     mealTime: hhmm.nullable(),
     remindTime: hhmm,
+    periodStart: hhmm,
     teachers: z
       .record(z.string().min(1).max(30), z.string().trim().max(20))
       .refine((t) => Object.keys(t).length <= 100, "선생님 이름은 100과목까지 저장할 수 있어요"),
@@ -52,6 +53,7 @@ export function meRoutes(deps: AppDeps) {
     if ("ttAlert" in body) sets.push(["tt_alert", body.ttAlert]);
     if ("mealTime" in body) sets.push(["meal_time", body.mealTime]);
     if (body.remindTime) sets.push(["remind_time", body.remindTime]);
+    if (body.periodStart) sets.push(["period_start", body.periodStart]);
     // 빈 이름은 지운 것
     if (body.teachers) sets.push(["teachers", JSON.stringify(Object.fromEntries(Object.entries(body.teachers).filter(([, name]) => name)))]);
 

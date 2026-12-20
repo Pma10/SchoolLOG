@@ -203,6 +203,8 @@ details > summary { cursor: pointer; padding: var(--space-2) 0; min-height: 44px
 .lesson { display: flex; align-items: center; gap: var(--space-3); padding: 6px 0; }
 .lesson .no { width: 26px; height: 26px; border-radius: 9px; background: var(--color-bg-tertiary); color: var(--color-text-secondary); font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); display: grid; place-items: center; }
 .lesson strong { font-weight: var(--font-weight-semibold); }
+.lesson.now .no { background: var(--color-accent-primary); color: var(--color-text-on-accent); }
+.lesson .lesson-left { margin-left: auto; }
 
 /* 오늘 브리프 */
 .brief-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--space-2); }

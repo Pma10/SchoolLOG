@@ -12,6 +12,7 @@ export type Me = {
   allergyHide: boolean;
   mealTime: string | null;
   remindTime: string;
+  periodStart?: string; // 1교시 시작 시각. 예전에 기기에 저장해 둔 값에는 없다
   ttAlert?: boolean; // 시간표 변동 알림. 예전에 기기에 저장해 둔 값에는 없다
   teachers?: Record<string, string>; // 과목 → 선생님. 예전에 기기에 저장해 둔 값에는 없다
 };
