@@ -17,6 +17,7 @@ export type Owner = {
   remindTime: string;
   periodStart: string;
   ttAlert: boolean; // 시간표 변동 알림
+  weatherAlert: boolean; // 비·미세먼지 알림
   teachers: Record<string, string>; // 과목 → 선생님
 };
 
@@ -40,6 +41,7 @@ export const rowToOwner = (r: Row): Owner => ({
   remindTime: r.remind_time,
   periodStart: r.period_start,
   ttAlert: r.tt_alert,
+  weatherAlert: r.weather_alert,
   teachers: r.teachers,
 });
 

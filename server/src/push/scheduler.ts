@@ -7,8 +7,9 @@ import { toEvent } from "../routes/events";
 import { eventMessage, mealMessage } from "./messages";
 import { CHECK_TIMES, watchTimetables } from "./timetable-watch";
 import type { Payload, PushSub, Sender } from "./send";
+import type { WeatherApi } from "../weather/open-meteo";
 
-type Deps = { db: Pool; neis: NeisFetcher; send: Sender };
+type Deps = { db: Pool; neis: NeisFetcher; send: Sender; weather?: WeatherApi };
 
 /** 서버 TZ와 상관없이 KST 날짜·시각. */
 export function kstNow(now: Date): { date: string; hhmm: string } {
@@ -87,13 +88,65 @@ export async function tick(now: Date, deps: Deps): Promise<void> {
   }
 }
 
+const hourLabel = (h: number) => (h === 0 ? "밤 12시" : h < 12 ? `오전 ${h}시` : h === 12 ? "오후 12시" : `오후 ${h - 12}시`);
+
+/** 비가 곧 올 때와 미세먼지가 나쁠 때 알린다. 같은 일은 sent_log로 날마다 한 번만. */
+export async function weatherAlerts(now: Date, deps: Deps): Promise<void> {
+  const { db, neis, weather } = deps;
+  if (!weather) return;
+  const { date, hhmm } = kstNow(now);
+  const hour = Number(hhmm.slice(0, 2));
+  const { rows: owners } = await db.query(
+    `select * from owners o where o.weather_alert and o.school_code is not null and ${HAS_SUB}`,
+  );
+  for (const o of owners) {
+    try {
+      const info = await cached(db, `school:${o.school_office}:${o.school_code}`, TTL.school, () =>
+        neis("schoolInfo", { ATPT_OFCDC_SC_CODE: o.school_office, SD_SCHUL_CODE: o.school_code }),
+      );
+      const address = info[0]?.ORG_RDNMA ?? "";
+      const place = await cached(db, `geo:${address}`, TTL.geo, () => weather.geocode(address));
+      if (!place) continue;
+      const key = `${place.lat.toFixed(2)}:${place.lon.toFixed(2)}`;
+      const forecast = await cached(db, `wx:${key}`, TTL.weather, () => weather.forecast(place.lat, place.lon));
+      if (!forecast.raining) {
+        const next = forecast.rainHours.find((h) => h >= hour && h - hour <= 1);
+        if (next !== undefined && (await claim(db, o.id, "weather", "rain", date))) {
+          await sendAll(deps, o.id, {
+            title: "곧 비가 와요",
+            body: `${hourLabel(next)}에 비가 올 것 같아요. 우산 챙기세요.`,
+            url: "/",
+          });
+        }
+      }
+      if (weather.air) {
+        const pm10 = await cached(db, `air:${key}`, TTL.weather, () => weather.air!(place.lat, place.lon));
+        if (pm10 !== null && pm10 >= 81 && (await claim(db, o.id, "weather", "dust", date))) {
+          await sendAll(deps, o.id, {
+            title: "미세먼지가 나빠요",
+            body: `PM10 ${pm10}㎍/㎥ · 마스크 챙기세요`,
+            url: "/",
+          });
+        }
+      }
+    } catch (e) {
+      console.error("weather alert failed", o.id, e);
+    }
+  }
+}
+
 /** shortcut: 서버 1대 가정. 20초마다 돌려 분 경계를 놓치지 않고, 중복은 sent_log가 막는다. 여러 대면 작업 분배가 필요. */
 export function startScheduler(deps: Deps, intervalMs = 20_000) {
   setInterval(() => purgeCache(deps.db).catch((e) => console.error("purge failed", e)), 3600e3);
   let watched = ""; // 같은 시각에 시간표를 두 번 조회하지 않게
+  let weatherAt = 0;
   return setInterval(() => {
     const now = new Date();
     tick(now, deps).catch((e) => console.error("tick failed", e));
+    if (deps.weather && now.getTime() - weatherAt >= 30 * 60e3) {
+      weatherAt = now.getTime();
+      weatherAlerts(now, deps).catch((e) => console.error("weather alert failed", e));
+    }
     const { date, hhmm } = kstNow(now);
     if (CHECK_TIMES.includes(hhmm) && watched !== date + hhmm) {
       watched = date + hhmm;

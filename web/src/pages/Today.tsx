@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import MealView from "../components/MealView";
 import { currentLesson, DEFAULT_START } from "../lib/bell";
 import { addDays, dayLabel, homeDate, koDate, parseYmd, toYmd } from "../lib/dates";
+import { toast } from "../lib/toast";
 import { useFetch } from "../lib/useFetch";
 import { teacherKey } from "../lib/teacher";
 import { useMe } from "../me";
@@ -40,11 +41,29 @@ export default function Today() {
   const pending = weather.loading || events.loading || meals.loading || lessons.loading;
   const current = currentLesson(lessons.data ?? [], now, me.periodStart ?? DEFAULT_START);
 
+  async function share() {
+    if (!me.school) return;
+    const url = `${location.origin}/s/${me.school.office}/${me.school.code}/${me.grade}/${encodeURIComponent(me.classNm ?? "")}`;
+    const title = `${me.school.name} 오늘 급식·시간표`;
+    try {
+      if (navigator.share) await navigator.share({ title, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        toast("링크를 복사했어요");
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") toast("공유할 수 없어요");
+    }
+  }
+
   return (
     <div className="page">
-      <div>
-        <h1 className="hero">{koDate(viewDay)}</h1>
-        <p className="muted">{me.school?.name} {me.grade}학년 {me.classNm}반</p>
+      <div className="row">
+        <div>
+          <h1 className="hero">{koDate(viewDay)}</h1>
+          <p className="muted">{me.school?.name} {me.grade}학년 {me.classNm}반</p>
+        </div>
+        <button className="btn ghost" onClick={share}>오늘 공유</button>
       </div>
 
       <section className="card brief" aria-label={`${label}의 브리프`}>

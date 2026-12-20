@@ -178,6 +178,10 @@ export default function Settings() {
           <span>시간표 변동 알림<br /><span className="muted small">하루 세 번 확인해 오늘·다음 수업일이 바뀌면 알려요</span></span>
           <input type="checkbox" role="switch" checked={me.ttAlert ?? true} onChange={(e) => patch({ ttAlert: e.target.checked })} />
         </label>
+        <label className="toggle">
+          <span>날씨 알림<br /><span className="muted small">비가 오기 전이나 미세먼지가 나쁠 때 알려요</span></span>
+          <input type="checkbox" role="switch" checked={me.weatherAlert ?? true} onChange={(e) => patch({ weatherAlert: e.target.checked })} />
+        </label>
         <label className="field">
           <span className="label">일정 알림 시각</span>
           <input className="input" type="time" value={me.remindTime} onChange={(e) => e.target.value && patch({ remindTime: e.target.value })} />

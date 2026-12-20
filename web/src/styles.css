@@ -67,6 +67,7 @@ a { color: var(--color-text-link); }
 .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--color-text-secondary); }
 .btn.danger { color: var(--color-status-error); }
 .btn.block { width: 100%; }
+a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .icon-btn { width: 44px; height: 44px; border-radius: var(--border-radius-full); border: none; background: transparent; font-size: 22px; color: var(--color-text-secondary); transition: transform var(--duration-normal) var(--easing-move), background var(--duration-fast); }
 .icon-btn:active { background: var(--color-accent-soft); }
 

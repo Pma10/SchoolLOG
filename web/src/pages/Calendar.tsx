@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import DaySheet from "../components/DaySheet";
+import EventForm from "../components/EventForm";
+import Sheet from "../components/Sheet";
 import { cache, prefetch } from "../lib/cache";
 import { eachDay, monthGridRange, parseYmd, toYmd, WEEKDAYS } from "../lib/dates";
+import { parseQuick, type QuickDraft } from "../lib/quick";
 import { useFetch } from "../lib/useFetch";
 import { useSlide } from "../lib/useSlide";
 import { useMe } from "../me";
@@ -13,6 +16,8 @@ export default function Calendar() {
   const { me } = useMe();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selected, setSelected] = useState<string | null>(null);
+  const [quick, setQuick] = useState("");
+  const [draft, setDraft] = useState<QuickDraft | null>(null);
   const { from, to } = monthGridRange(month);
   const q = `?from=${from}&to=${to}`;
   const events = useFetch<Event[]>(`/api/events${q}`);
@@ -35,6 +40,16 @@ export default function Calendar() {
   const monthKey = toYmd(month).slice(0, 7);
   const runs = groupRuns((school.data ?? []).filter((e) => e.date.startsWith(monthKey)));
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
+  const eventsChanged = () => {
+    events.reload();
+    window.dispatchEvent(new Event("sl:events"));
+  };
+  const addQuick = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quick.trim()) return;
+    setDraft(parseQuick(quick, new Date()));
+    setQuick("");
+  };
 
   return (
     <div className="page">
@@ -46,6 +61,11 @@ export default function Calendar() {
           <button className="icon-btn" aria-label="다음 달" onClick={() => shift(1)}>›</button>
         </div>
       </div>
+
+      <form className="searchbar" onSubmit={addQuick}>
+        <input className="input" maxLength={100} placeholder="한 줄로 추가 (예: 내일 수학 수행평가)" aria-label="일정 빠르게 추가" value={quick} onChange={(e) => setQuick(e.target.value)} />
+        <button className="btn primary" disabled={!quick.trim()}>추가</button>
+      </form>
 
       <div className="card" style={{ padding: 8 }}>
         <div className="cal-weekdays">{WEEKDAYS.map((w) => <span key={w}>{w}</span>)}</div>
@@ -97,8 +117,24 @@ export default function Calendar() {
           meals={meals.data ? meals.data.filter((m) => m.date === selected) : null}
           hide={me.allergyHide}
           onClose={() => setSelected(null)}
-          onChanged={events.reload}
+          onChanged={eventsChanged}
         />
+      )}
+
+      {draft && (
+        <Sheet title="일정 추가" onClose={() => setDraft(null)}>
+          <EventForm
+            date={draft.date}
+            draft={draft}
+            onCancel={() => setDraft(null)}
+            onSaved={() => {
+              const d = parseYmd(draft.date);
+              setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+              setDraft(null);
+              eventsChanged();
+            }}
+          />
+        </Sheet>
       )}
     </div>
   );

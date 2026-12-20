@@ -16,6 +16,7 @@ const patchSchema = z
     allergies: z.array(z.number().int().min(1).max(18)),
     allergyHide: z.boolean(),
     ttAlert: z.boolean(),
+    weatherAlert: z.boolean(),
     mealTime: hhmm.nullable(),
     remindTime: hhmm,
     periodStart: hhmm,
@@ -51,6 +52,7 @@ export function meRoutes(deps: AppDeps) {
     if (body.allergies) sets.push(["allergies", [...new Set(body.allergies)].sort((a, b) => a - b)]);
     if ("allergyHide" in body) sets.push(["allergy_hide", body.allergyHide]);
     if ("ttAlert" in body) sets.push(["tt_alert", body.ttAlert]);
+    if ("weatherAlert" in body) sets.push(["weather_alert", body.weatherAlert]);
     if ("mealTime" in body) sets.push(["meal_time", body.mealTime]);
     if (body.remindTime) sets.push(["remind_time", body.remindTime]);
     if (body.periodStart) sets.push(["period_start", body.periodStart]);

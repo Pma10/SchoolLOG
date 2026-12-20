@@ -12,6 +12,7 @@ import { eventRoutes } from "./routes/events";
 import { lookupRoutes } from "./routes/lookup";
 import { meRoutes } from "./routes/me";
 import { pushRoutes } from "./routes/push";
+import { publicRoutes } from "./routes/public";
 import { schoolRoutes } from "./routes/school";
 import { weatherRoutes } from "./routes/weather";
 import { calendarRoutes } from "./routes/calendar";
@@ -57,6 +58,7 @@ export function buildApp(deps: AppDeps): Hono {
 
   app.get("/api/health", (c) => c.json({ ok: true }));
   app.route("/api", schoolRoutes(deps));
+  app.route("/api", publicRoutes(deps));
   app.route("/api", meRoutes(deps));
   app.route("/api", accountRoutes(deps));
   if (deps.googleLogin) app.route("/api", authRoutes(deps));

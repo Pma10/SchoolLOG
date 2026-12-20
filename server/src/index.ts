@@ -19,6 +19,7 @@ const db = createPool(config.DATABASE_URL);
 await migrate(db);
 
 const neis = makeNeisFetcher(config.NEIS_KEY);
+const weather = makeWeather();
 const google = new OAuth2Client();
 
 const app = buildApp({
@@ -33,7 +34,7 @@ const app = buildApp({
   secureCookie: config.NODE_ENV === "production",
   sendMail: makeMailer(config.RESEND_API_KEY, config.MAIL_FROM, config.NODE_ENV === "production"),
   vapidPublicKey: config.VAPID_PUBLIC_KEY,
-  weather: makeWeather(),
+  weather,
 });
 
 // 운영: 빌드된 웹(PWA)을 같이 서빙하고, 그 외 경로는 index.html로 (SPA)
@@ -48,7 +49,7 @@ if (config.VAPID_PUBLIC_KEY && config.VAPID_PRIVATE_KEY) {
     publicKey: config.VAPID_PUBLIC_KEY,
     privateKey: config.VAPID_PRIVATE_KEY,
   });
-  startScheduler({ db, neis, send });
+  startScheduler({ db, neis, send, weather });
 } else {
   console.warn("VAPID 키가 없어 푸시 알림이 꺼져 있어요 (npx tsx server/scripts/vapid.ts)");
 }

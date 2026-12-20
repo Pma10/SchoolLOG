@@ -18,6 +18,7 @@ export type Place = { lat: number; lon: number; name: string };
 export type WeatherApi = {
   geocode: (address: string) => Promise<Place | null>;
   forecast: (lat: number, lon: number) => Promise<Weather>;
+  air?: (lat: number, lon: number) => Promise<number | null>; // 미세먼지 PM10
 };
 
 type Json = Record<string, any>;
@@ -43,6 +44,12 @@ export function parseForecast(j: Json): Weather {
     raining: (cur.precipitation ?? 0) > 0,
     rainHours,
   };
+}
+
+/** 대기질 응답에서 PM10(㎍/㎥)만 꺼낸다. 값이 없으면 null. */
+export function parseAir(j: Json): number | null {
+  const v = j.current?.pm10;
+  return typeof v === "number" && !Number.isNaN(v) ? Math.round(v) : null;
 }
 
 /** Open-Meteo(키 없음, 비상업 무료). 주소의 시/군/구로 위치를 찾고, 그 위치의 오늘 예보를 가져온다. */
@@ -80,6 +87,14 @@ export function makeWeather(fetchImpl: typeof fetch = fetch): WeatherApi {
             `&current=temperature_2m,precipitation,weather_code` +
             `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum` +
             `&hourly=precipitation_probability,precipitation`,
+        ),
+      );
+    },
+
+    async air(lat, lon) {
+      return parseAir(
+        await get(
+          `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&timezone=Asia%2FSeoul&current=pm10`,
         ),
       );
     },

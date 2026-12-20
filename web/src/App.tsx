@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ApiError, api } from "./api";
+import { setBadge } from "./lib/badge";
 import { cache } from "./lib/cache";
+import { toYmd } from "./lib/dates";
 import { offerInstall } from "./lib/install";
+import { useFetch } from "./lib/useFetch";
 import { useSlide } from "./lib/useSlide";
 import { MeContext } from "./me";
 import Calendar from "./pages/Calendar";
 import Login from "./pages/Login";
 import Meals from "./pages/Meals";
 import Onboarding from "./pages/Onboarding";
+import PublicToday from "./pages/PublicToday";
 import Settings from "./pages/Settings";
 import Timetable from "./pages/Timetable";
 import Today from "./pages/Today";
-import type { Me } from "./types";
+import type { Event, Me } from "./types";
 
 const ICONS: Record<string, string> = {
   "/": "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -31,6 +35,7 @@ const TABS = [
 
 export default function App() {
   const { pathname } = useLocation();
+  const isPublic = pathname.startsWith("/s/");
   const [me, showMe] = useState<Me | null>(() => cache.getMe() ?? null);
   const [error, setError] = useState("");
   const [signedOut, setSignedOut] = useState(false);
@@ -39,6 +44,9 @@ export default function App() {
 
   const tab = Math.max(0, TABS.findIndex(([to]) => to === pathname));
   const slide = useSlide(String(tab));
+  const onboarded = !!(me?.school && me.grade && me.classNm);
+  const today = toYmd(new Date());
+  const todayEvents = useFetch<Event[]>(!isPublic && onboarded ? `/api/events?from=${today}&to=${today}` : null);
 
   const setMe = (m: Me) => {
     edited.current = true;
@@ -59,6 +67,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (isPublic) return;
     (async () => {
       const fresh = await api<Me>("/api/me");
       if (edited.current) return;
@@ -68,7 +77,7 @@ export default function App() {
       // 저장해 둔 정보가 있으면 오프라인으로 연다
       if (!(e instanceof ApiError && e.status === 401) && !cache.getMe()) setError(e.message);
     });
-  }, []);
+  }, [isPublic]);
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -80,13 +89,37 @@ export default function App() {
     };
   }, []);
 
-  const onboarded = !!(me?.school && me.grade && me.classNm);
-  useEffect(() => (onboarded ? offerInstall() : undefined), [onboarded]);
+  // 홈 화면 앱 아이콘에 오늘 일정 수를 띄운다
+  useEffect(() => {
+    if (isPublic || !onboarded || !todayEvents.data) return;
+    setBadge(todayEvents.data.length);
+  }, [isPublic, onboarded, todayEvents.data]);
 
+  useEffect(() => {
+    if (isPublic || !onboarded) return;
+    const reload = () => todayEvents.reload();
+    addEventListener("sl:events", reload);
+    addEventListener("focus", reload);
+    return () => {
+      removeEventListener("sl:events", reload);
+      removeEventListener("focus", reload);
+    };
+  }, [isPublic, onboarded, todayEvents.reload]);
+
+  useEffect(() => (!isPublic && onboarded ? offerInstall() : undefined), [isPublic, onboarded]);
+
+  if (isPublic) {
+    return (
+      <Routes>
+        <Route path="/s/:office/:code/:grade/:classNm" element={<PublicToday />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
+  }
   if (signedOut) return <Login onDone={setMe} />;
   if (error) return <div className="page center"><p>{error}</p><button className="btn" onClick={() => location.reload()}>다시 시도</button></div>;
   if (!me) return <div className="page center muted">불러오는 중…</div>;
-  if (!me.school || !me.grade || !me.classNm) return <Onboarding onDone={setMe} />;
+  if (!onboarded) return <Onboarding onDone={setMe} />;
 
   return (
     <MeContext.Provider value={{ me, setMe }}>

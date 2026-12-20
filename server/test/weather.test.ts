@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app";
-import { makeWeather, parseForecast, type WeatherApi } from "../src/weather/open-meteo";
+import { makeWeather, parseAir, parseForecast, type WeatherApi } from "../src/weather/open-meteo";
 import { client, signup, testDeps } from "./helpers";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -28,6 +28,13 @@ describe("parseForecast", () => {
 
   it("응답 형식이 다르면 에러", () => {
     expect(() => parseForecast({})).toThrow();
+  });
+});
+
+describe("parseAir", () => {
+  it("PM10 값을 반올림하고 없으면 null", () => {
+    expect(parseAir({ current: { pm10: 92.6 } })).toBe(93);
+    expect(parseAir({ current: {} })).toBeNull();
   });
 });
 

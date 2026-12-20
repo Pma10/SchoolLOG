@@ -5,13 +5,19 @@ import { KINDS, type Event, type Kind } from "../types";
 
 const REMINDS: [string, number | null][] = [["없음", null], ["당일", 0], ["1일 전", 1], ["2일 전", 2], ["1주 전", 7]];
 
-type Props = { date: string; event?: Event; onSaved: () => void; onCancel: () => void };
+type Props = {
+  date: string;
+  event?: Event;
+  draft?: { kind?: Kind; subject?: string; title?: string };
+  onSaved: () => void;
+  onCancel: () => void;
+};
 
-export default function EventForm({ date, event, onSaved, onCancel }: Props) {
-  const [kind, setKind] = useState<Kind>(event?.kind ?? "수행평가");
+export default function EventForm({ date, event, draft, onSaved, onCancel }: Props) {
+  const [kind, setKind] = useState<Kind>(event?.kind ?? draft?.kind ?? "수행평가");
   const [day, setDay] = useState(event?.date ?? date);
-  const [subject, setSubject] = useState(event?.subject ?? "");
-  const [title, setTitle] = useState(event?.title ?? "");
+  const [subject, setSubject] = useState(event?.subject ?? draft?.subject ?? "");
+  const [title, setTitle] = useState(event?.title ?? draft?.title ?? "");
   const [memo, setMemo] = useState(event?.memo ?? "");
   const [remind, setRemind] = useState<number | null>(event ? event.remindDaysBefore : 1);
   const [error, setError] = useState("");

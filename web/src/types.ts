@@ -13,6 +13,7 @@ export type Me = {
   mealTime: string | null;
   remindTime: string;
   periodStart?: string; // 1교시 시작 시각. 예전에 기기에 저장해 둔 값에는 없다
+  weatherAlert?: boolean; // 날씨 알림. 예전에 기기에 저장해 둔 값에는 없다
   ttAlert?: boolean; // 시간표 변동 알림. 예전에 기기에 저장해 둔 값에는 없다
   teachers?: Record<string, string>; // 과목 → 선생님. 예전에 기기에 저장해 둔 값에는 없다
 };
@@ -34,6 +35,14 @@ export type Event = {
 };
 
 export type SchoolEvent = { date: string; name: string; holiday: boolean };
+
+export type PublicToday = {
+  school: { name: string; kind: string };
+  date: string;
+  meals: Meal[];
+  lessons: { date: string; period: number; subject: string }[];
+  schedule: SchoolEvent[];
+};
 
 export type Weather = {
   tempC: number;
