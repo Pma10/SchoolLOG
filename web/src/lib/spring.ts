@@ -13,7 +13,7 @@ export function spring(response: number, bounce: number, steps = 48) {
 }
 
 // [response(초), bounce]. sheet가 지나치는 폭은 styles.css의 아래 여유(64px)를 넘으면 틈이 보인다.
-export const SPRINGS = { sheet: [0.3, 0.32], soft: [0.42, 0.28], snappy: [0.34, 0.34], bouncy: [0.4, 0.45] } as const;
+export const SPRINGS = { sheet: [0.3, 0.32], morph: [0.38, 0.22], soft: [0.42, 0.28], snappy: [0.34, 0.34], bouncy: [0.4, 0.45] } as const;
 
 /** linear()를 모르는 브라우저는 tokens.css의 cubic-bezier 값을 그대로 쓴다. */
 export function installSprings() {

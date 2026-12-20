@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { koDate, parseYmd, relativeDay, toYmd, WEEKDAYS } from "../lib/dates";
 import { gcalUrl } from "../lib/gcal";
+import type { Origin } from "../lib/morph";
 import { teacherKey } from "../lib/teacher";
 import { useMe } from "../me";
 import { MEAL_NAMES, type Event, type Lesson, type Meal, type SchoolEvent } from "../types";
@@ -9,6 +10,7 @@ import Sheet from "./Sheet";
 
 type Props = {
   date: string;
+  origin?: Origin;
   events: Event[];
   school: SchoolEvent[];
   lessons: Lesson[] | null;
@@ -18,7 +20,7 @@ type Props = {
   onChanged: () => void;
 };
 
-export default function DaySheet({ date, events, school, lessons, meals, hide, onClose, onChanged }: Props) {
+export default function DaySheet({ date, origin, events, school, lessons, meals, hide, onClose, onChanged }: Props) {
   const { me } = useMe();
   const [form, setForm] = useState<{ event?: Event } | null>(null);
   const d = parseYmd(date);
@@ -36,7 +38,7 @@ export default function DaySheet({ date, events, school, lessons, meals, hide, o
   );
 
   return (
-    <Sheet title={form ? (form.event ? "일정 수정" : "일정 추가") : koDate(d)} heading={form ? undefined : hero} onClose={onClose}>
+    <Sheet title={form ? (form.event ? "일정 수정" : "일정 추가") : koDate(d)} heading={form ? undefined : hero} origin={origin} onClose={onClose}>
       {form ? (
         <EventForm date={date} event={form.event} onCancel={() => setForm(null)} onSaved={() => (setForm(null), onChanged())} />
       ) : (

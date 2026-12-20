@@ -6,6 +6,7 @@ import EventForm from "../components/EventForm";
 import Sheet from "../components/Sheet";
 import { cache, prefetch } from "../lib/cache";
 import { eachDay, monthGridRange, parseYmd, toYmd, WEEKDAYS } from "../lib/dates";
+import type { Origin } from "../lib/morph";
 import { outbox } from "../lib/outbox";
 import { parseQuick, type QuickDraft } from "../lib/quick";
 import { useFetch } from "../lib/useFetch";
@@ -20,6 +21,7 @@ export default function Calendar() {
   const navigate = useNavigate();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selected, setSelected] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<Origin | null>(null);
   const [quick, setQuick] = useState("");
   const [draft, setDraft] = useState<QuickDraft | null>(() =>
     new URLSearchParams(location.search).get("add") === "1"
@@ -54,6 +56,11 @@ export default function Calendar() {
   const monthKey = toYmd(month).slice(0, 7);
   const runs = groupRuns((school.data ?? []).filter((e) => e.date.startsWith(monthKey)));
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
+  const openDay = (date: string, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setOrigin({ left: r.left, top: r.top, width: r.width, height: r.height });
+    setSelected(date);
+  };
   const eventsChanged = () => {
     events.reload();
     window.dispatchEvent(new Event("sl:events"));
@@ -103,7 +110,7 @@ export default function Calendar() {
               <button
                 key={date}
                 className={"cal-day" + (d.getMonth() !== month.getMonth() ? " other" : "") + (date === today ? " today" : "") + (date === selected ? " sel" : "") + (ofDay.some((e) => e.holiday) ? " holiday" : "")}
-                onClick={() => setSelected(date)}
+                onClick={(e) => openDay(date, e.currentTarget)}
                 aria-label={`${d.getMonth() + 1}월 ${d.getDate()}일${kinds.length ? `, 일정 ${kinds.length}종류` : ""}${ofDay.map((e) => `, ${e.name}`).join("")}`}
               >
                 <span className="num">{d.getDate()}</span>
@@ -126,7 +133,7 @@ export default function Calendar() {
         <h2>{month.getMonth() + 1}월 학사일정</h2>
         {school.error ? <p className="error" role="alert">{school.error}</p>
           : runs.length ? runs.map((r) => (
-            <button key={r.from + r.name} className="event-row" onClick={() => setSelected(r.from)}>
+            <button key={r.from + r.name} className="event-row" onClick={(e) => openDay(r.from, e.currentTarget)}>
               <span className={"sched-date" + (r.holiday ? " holiday" : "")}>{md(r.from)}{r.to !== r.from && ` ~ ${md(r.to)}`}</span>
               <span className="grow t">{r.name}</span>
             </button>
@@ -136,12 +143,13 @@ export default function Calendar() {
       {selected && (
         <DaySheet
           date={selected}
+          origin={origin ?? undefined}
           events={allEvents.filter((e) => e.date === selected)}
           school={(school.data ?? []).filter((e) => e.date === selected)}
           lessons={lessons.data ? lessons.data.filter((l) => l.date === selected) : null}
           meals={meals.data ? meals.data.filter((m) => m.date === selected) : null}
           hide={me.allergyHide}
-          onClose={() => setSelected(null)}
+          onClose={() => (setSelected(null), setOrigin(null))}
           onChanged={eventsChanged}
         />
       )}

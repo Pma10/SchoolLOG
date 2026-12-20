@@ -1,20 +1,33 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { morphFrom, type Origin } from "../lib/morph";
 import { shouldDismiss } from "../lib/sheetDrag";
 import { rubber } from "../lib/swipe";
 
 const CLOSE_MS = 220; // styles.css의 .sheet transition과 맞춘다
+const MORPH_CLOSE_MS = 280;
 
 /** 바텀시트. 손잡이를 아래로 끌어 닫을 수 있고, 닫힐 때도 애니메이션이 나온다. */
-export default function Sheet({ title, heading, onClose, children }: { title: string; heading?: ReactNode; onClose: () => void; children: ReactNode }) {
+export default function Sheet({ title, heading, origin, onClose, children }: { title: string; heading?: ReactNode; origin?: Origin; onClose: () => void; children: ReactNode }) {
   const [closing, setClosing] = useState(false);
   const el = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; t: number } | null>(null);
+
+  // 누른 날짜 칸에서 시트가 자라나듯, 첫 프레임을 그 칸 자리로 옮겨 둔다
+  useLayoutEffect(() => {
+    const node = el.current;
+    if (!origin || !node) return;
+    const m = morphFrom(node.getBoundingClientRect(), origin);
+    node.style.setProperty("--morph-x", `${m.dx}px`);
+    node.style.setProperty("--morph-y", `${m.dy}px`);
+    node.style.setProperty("--morph-sx", String(m.sx));
+    node.style.setProperty("--morph-sy", String(m.sy));
+  }, [origin]);
 
   const close = () => {
     if (closing) return;
     setClosing(true);
     if (el.current) el.current.style.transform = "";
-    setTimeout(onClose, CLOSE_MS);
+    setTimeout(onClose, origin ? MORPH_CLOSE_MS : CLOSE_MS);
   };
 
   useEffect(() => {
@@ -41,7 +54,7 @@ export default function Sheet({ title, heading, onClose, children }: { title: st
 
   return (
     <div className={"backdrop" + (closing ? " closing" : "")} onClick={close}>
-      <div ref={el} className={"sheet" + (closing ? " closing" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div ref={el} className={"sheet" + (origin ? " morph" : "") + (closing ? " closing" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div
           className="grabber"
           onPointerDown={(e) => {
