@@ -27,10 +27,9 @@ export const recentlyAsked = (saved: string | null, now: number) => now - Number
 export const installed = () =>
   matchMedia("(display-mode: standalone)").matches || !!(navigator as unknown as { standalone?: boolean }).standalone;
 
-/** 설치 창 이벤트는 화면이 뜨기 전에 올 수 있어 시작할 때 잡아 둔다. PC는 브라우저 기본 동작에 맡긴다. */
+/** 설치 창 이벤트는 화면이 뜨기 전에 올 수 있어 시작할 때 잡아 둔다. PC·모바일 모두 잡는다. */
 export function captureInstallPrompt() {
   addEventListener("beforeinstallprompt", (e) => {
-    if (!matchMedia("(pointer: coarse)").matches) return;
     e.preventDefault();
     deferred = e as InstallEvent;
     onReady();
@@ -54,7 +53,7 @@ export function offerInstall() {
     localStorage.setItem(KEY, String(Date.now())); // 답과 상관없이 한동안 다시 묻지 않는다
     if (deferred) {
       // 취소하면 설치 창을 남겨 두어 설정에서 다시 쓸 수 있게 한다
-      if (await ask("홈 화면에 설치할까요? 앱처럼 바로 열 수 있어요.", "설치")) await promptInstall();
+      if (await ask("앱으로 설치할까요? 홈 화면에 추가하면 앱처럼 바로 열 수 있어요.", "설치")) await promptInstall();
     } else {
       await ask("홈 화면에 설치할까요? 공유 버튼을 누른 뒤 ‘홈 화면에 추가’를 선택하면 앱처럼 쓰고 알림도 받을 수 있어요.", "알겠어요");
     }

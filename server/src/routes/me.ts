@@ -47,6 +47,10 @@ export function meRoutes(deps: AppDeps) {
 
   r.patch("/me", requireOwner(deps), async (c) => {
     const body = patchSchema.parse(await c.req.json());
+    const kind = "school" in body ? body.school?.kind : c.get("owner").school?.kind;
+    if (body.grade && kind && kind !== "초등학교" && kind !== "특수학교" && body.grade > 3) {
+      return c.json({ error: "학년이 올바르지 않아요" }, 400);
+    }
     const sets: [string, unknown][] = [];
     if ("school" in body) {
       const s = body.school;

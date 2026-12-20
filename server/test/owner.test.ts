@@ -29,6 +29,17 @@ describe("/api/me", () => {
     expect(me).toMatchObject({ school, grade: 2, classNm: "3", allergies: [5, 6], allergyHide: true, mealTime: "08:00", periodStart: "08:30", remindTime: "19:00" });
   });
 
+  it("중·고등학교는 4학년 이상, 초등학교는 6학년까지 받는다", async () => {
+    const { app } = await setup();
+    const c = client(app);
+    await signup(c);
+    const base = { office: "Z10", code: "0000000", name: "예시학교", kind: "고등학교" };
+    expect((await c.req("/api/me", { method: "PATCH", json: { school: base, grade: 4 } })).status).toBe(400);
+    expect((await c.req("/api/me", { method: "PATCH", json: { school: { ...base, kind: "중학교" }, grade: 4 } })).status).toBe(400);
+    const elem = { ...base, kind: "초등학교" };
+    expect((await c.req("/api/me", { method: "PATCH", json: { school: elem, grade: 6 } })).status).toBe(200);
+  });
+
   it("잘못된 값은 400", async () => {
     const { app } = await setup();
     const c = client(app);

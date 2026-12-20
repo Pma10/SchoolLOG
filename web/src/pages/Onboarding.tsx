@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
+import { gradesFor } from "../lib/grade";
 import type { Me, School } from "../types";
 
 export default function Onboarding({ onDone }: { onDone: (m: Me) => void }) {
@@ -47,7 +48,7 @@ export default function Onboarding({ onDone }: { onDone: (m: Me) => void }) {
         <div className="field">
           <span className="label">학년</span>
           <div className="chips" role="radiogroup" aria-label="학년">
-            {[1, 2, 3, 4, 5, 6].map((g) => (
+            {gradesFor(school.kind).map((g) => (
               <button type="button" key={g} role="radio" aria-checked={grade === g} className={"chip" + (grade === g ? " on" : "")} onClick={() => setGrade(g)}>
                 {g}학년
               </button>
@@ -81,7 +82,7 @@ export default function Onboarding({ onDone }: { onDone: (m: Me) => void }) {
       <ul className="list">
         {results?.map((s) => (
           <li key={s.office + s.code}>
-            <button className="list-item" onClick={() => setSchool(s)}>
+            <button className="list-item" onClick={() => (setSchool(s), setGrade(1))}>
               <strong>{s.name}</strong>
               <span className="muted small">{s.kind} · {s.address}</span>
             </button>

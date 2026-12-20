@@ -14,7 +14,6 @@ export default function Settings() {
   const { me, setMe } = useMe();
   const [push, setPush] = useState<PushState | "loading">("loading");
   const [theme, setThemeState] = useState(getTheme);
-  const [guide, setGuide] = useState("");
   const [curPw, setCurPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [pwAgain, setPwAgain] = useState("");
@@ -63,7 +62,7 @@ export default function Settings() {
 
   async function install() {
     try {
-      if (!(await promptInstall())) setGuide(installGuide(navigator.userAgent, navigator.maxTouchPoints));
+      if (!(await promptInstall())) await ask(installGuide(navigator.userAgent, navigator.maxTouchPoints), "알겠어요");
     } catch (e) {
       fail(e);
     }
@@ -239,7 +238,6 @@ export default function Settings() {
           <h2>앱 설치</h2>
           <p className="muted small">홈 화면에 추가하면 앱처럼 바로 열 수 있어요.</p>
           <button className="btn block" onClick={install}>홈 화면에 설치하기</button>
-          {guide && <p className="notice" role="status">{guide}</p>}
         </section>
       )}
 
