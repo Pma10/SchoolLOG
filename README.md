@@ -27,7 +27,7 @@ npm test             # 서버(테스트 DB 사용) + 웹
 서버는 밖으로만 연결하므로 80·443 포트를 열 필요가 없다. 도메인의 DNS는 Cloudflare여야 한다.
 
 1. 서버 호스트에 cloudflared를 설치해 터널을 연결한다. 이미 다른 서비스와 함께 쓰는 터널이 있으면 그대로 쓴다.
-2. 그 터널의 Public Hostname에 `schoollog.pma.kr` → `HTTP` `localhost:3000`을 추가한다.
+2. 그 터널의 Public Hostname에 `schoollog.pma.kr` → `HTTP` `localhost:3000`을 추가한다. `.env`의 `PORT`를 바꾸면 여기도 같은 포트로 맞춘다.
 3. 서버(Ubuntu 기준)에 Docker를 설치하고 코드를 받는다.
 
 ```bash
