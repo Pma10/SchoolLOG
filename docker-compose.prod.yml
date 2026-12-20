@@ -1,4 +1,4 @@
-# 운영용. 포트를 하나도 밖에 열지 않고, cloudflared가 app:3000으로 연결한다.
+# 운영용. app은 127.0.0.1에만 열고, 호스트의 cloudflared가 그리로 연결한다.
 name: schoollog-prod
 
 services:
@@ -23,18 +23,11 @@ services:
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/schoollog
       PORT: 3000
+    ports:
+      - "127.0.0.1:3000:3000"
     depends_on:
       db:
         condition: service_healthy
-
-  tunnel:
-    image: cloudflare/cloudflared:latest
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?.env에 TUNNEL_TOKEN을 넣어 주세요}
-    depends_on:
-      - app
 
 volumes:
   dbdata:

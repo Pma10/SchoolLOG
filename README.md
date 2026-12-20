@@ -26,8 +26,8 @@ npm test             # 서버(테스트 DB 사용) + 웹
 
 서버는 밖으로만 연결하므로 80·443 포트를 열 필요가 없다. 도메인의 DNS는 Cloudflare여야 한다.
 
-1. Cloudflare Zero Trust → Networks → Tunnels에서 터널을 만들고 **토큰**을 복사한다.
-2. 같은 터널의 Public Hostname에 `schoollog.pma.kr` → `HTTP` `app:3000`을 추가한다.
+1. 서버 호스트에 cloudflared를 설치해 터널을 연결한다. 이미 다른 서비스와 함께 쓰는 터널이 있으면 그대로 쓴다.
+2. 그 터널의 Public Hostname에 `schoollog.pma.kr` → `HTTP` `localhost:3000`을 추가한다.
 3. 서버(Ubuntu 기준)에 Docker를 설치하고 코드를 받는다.
 
 ```bash
@@ -38,7 +38,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-4. `.env`를 채운다: `NEIS_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, `TUNNEL_TOKEN`, `POSTGRES_PASSWORD`(`openssl rand -hex 24` 출력처럼 영문·숫자만), `VAPID_SUBJECT`(`mailto:내주소`).
+4. `.env`를 채운다: `NEIS_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, `POSTGRES_PASSWORD`(`openssl rand -hex 24` 출력처럼 영문·숫자만), `VAPID_SUBJECT`(`mailto:내주소`).
 5. 푸시 알림 키를 만들어 `.env`의 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`에 넣는다. 한 번만 만들고 바꾸지 않는다.
 
 ```bash
