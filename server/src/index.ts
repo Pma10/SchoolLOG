@@ -35,6 +35,7 @@ const app = buildApp({
   sendMail: makeMailer(config.RESEND_API_KEY, config.MAIL_FROM, config.NODE_ENV === "production"),
   vapidPublicKey: config.VAPID_PUBLIC_KEY,
   weather,
+  ...(config.NODE_ENV === "production" ? { webDist: config.WEB_DIST } : {}),
 });
 
 // 운영: 빌드된 웹(PWA)을 같이 서빙하고, 그 외 경로는 index.html로 (SPA)

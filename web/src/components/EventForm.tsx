@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { api } from "../api";
-import { ask } from "../lib/toast";
+import { outbox } from "../lib/outbox";
+import { ask, toast } from "../lib/toast";
+import { useMe } from "../me";
 import { KINDS, type Event, type Kind } from "../types";
 
 const REMINDS: [string, number | null][] = [["없음", null], ["당일", 0], ["1일 전", 1], ["2일 전", 2], ["1주 전", 7]];
@@ -14,6 +16,7 @@ type Props = {
 };
 
 export default function EventForm({ date, event, draft, onSaved, onCancel }: Props) {
+  const { me } = useMe();
   const [kind, setKind] = useState<Kind>(event?.kind ?? draft?.kind ?? "수행평가");
   const [day, setDay] = useState(event?.date ?? date);
   const [subject, setSubject] = useState(event?.subject ?? draft?.subject ?? "");
@@ -38,7 +41,17 @@ export default function EventForm({ date, event, draft, onSaved, onCancel }: Pro
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const json = { date: day, kind, subject: subject.trim(), title: title.trim(), memo, remindDaysBefore: remind };
-    run(() => (event ? api(`/api/events/${event.id}`, { method: "PATCH", json }) : api("/api/events", { method: "POST", json })));
+    run(async () => {
+      if (event) return api(`/api/events/${event.id}`, { method: "PATCH", json });
+      try {
+        await api("/api/events", { method: "POST", json });
+      } catch (err) {
+        if (!(err instanceof TypeError)) throw err;
+        outbox.add(me.id, json);
+        dispatchEvent(new Event("sl:outbox"));
+        toast("지금은 오프라인이에요. 연결되면 저장할게요");
+      }
+    });
   };
 
   return (

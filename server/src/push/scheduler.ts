@@ -1,13 +1,16 @@
 import type { Pool } from "../db";
 import { markConflicts } from "../domain/allergy";
 import { toMeals } from "../domain/meal";
+import { toSchedule } from "../domain/schedule";
+import { applyOverrides, toLessons } from "../domain/timetable";
 import { TTL, cached, purgeCache } from "../neis/cache";
+import { timetableEndpoint } from "../neis/client";
 import type { NeisFetcher } from "../neis/types";
 import { toEvent } from "../routes/events";
 import { eventMessage, mealMessage } from "./messages";
 import { CHECK_TIMES, watchTimetables } from "./timetable-watch";
 import type { Payload, PushSub, Sender } from "./send";
-import type { WeatherApi } from "../weather/open-meteo";
+import type { Weather, WeatherApi } from "../weather/open-meteo";
 
 type Deps = { db: Pool; neis: NeisFetcher; send: Sender; weather?: WeatherApi };
 
@@ -45,6 +48,86 @@ export async function sendAll({ db, send }: Deps, ownerId: string, payload: Payl
 }
 
 const HAS_SUB = "exists (select 1 from push_subs p where p.owner_id = o.id)";
+
+const hourLabel = (h: number) => (h === 0 ? "밤 12시" : h < 12 ? `오전 ${h}시` : h === 12 ? "오후 12시" : `오후 ${h - 12}시`);
+
+function weatherLine(w: Weather, hour: number): string {
+  const temp = `${w.minC}°~${w.maxC}°`;
+  if (w.raining) return `날씨: 지금 비가 와요 · 우산 챙기세요 (${temp})`;
+  const next = w.rainHours.find((h) => h >= hour);
+  if (next !== undefined) return `날씨: ${hourLabel(next)}에 비 소식 · 우산 챙기세요 (${temp})`;
+  return `날씨: ${w.tempC}° (${w.minC}°~${w.maxC}°)`;
+}
+
+/** 아침 브리핑 본문: 날씨 → 급식 → 일정 → 시간표. 한 줄이 실패해도 나머지는 보낸다. */
+async function briefLines(o: any, date: string, hour: number, deps: Deps): Promise<string[]> {
+  const { db, neis, weather } = deps;
+  const office = o.school_office;
+  const code = o.school_code;
+  const ymd = date.replaceAll("-", "");
+  const lines: string[] = [];
+  if (weather) {
+    try {
+      const info = await cached(db, `school:${office}:${code}`, TTL.school, () =>
+        neis("schoolInfo", { ATPT_OFCDC_SC_CODE: office, SD_SCHUL_CODE: code }),
+      );
+      const address = info[0]?.ORG_RDNMA ?? "";
+      const place = await cached(db, `geo:${address}`, TTL.geo, () => weather.geocode(address));
+      if (place) {
+        const key = `${place.lat.toFixed(2)}:${place.lon.toFixed(2)}`;
+        const w = await cached(db, `wx:${key}`, TTL.weather, () => weather.forecast(place.lat, place.lon));
+        lines.push(weatherLine(w, hour));
+      }
+    } catch (e) {
+      console.error("brief weather failed", o.id, e);
+    }
+  }
+  try {
+    const rows = await cached(db, `meal:${office}:${code}:${date}:${date}`, TTL.meal, () =>
+      neis("mealServiceDietInfo", {
+        ATPT_OFCDC_SC_CODE: office, SD_SCHUL_CODE: code,
+        MLSV_FROM_YMD: ymd, MLSV_TO_YMD: ymd,
+      }),
+    );
+    const lunch = toMeals(rows).find((m) => m.mealType === 2);
+    if (lunch) {
+      const dishes = markConflicts(lunch.dishes, o.allergies);
+      const bad = dishes.filter((d) => d.conflict).map((d) => d.name);
+      const names = dishes.filter((d) => !d.conflict).map((d) => d.name);
+      lines.push(`급식: ${names.slice(0, 4).join(", ")}${names.length > 4 ? ` 외 ${names.length - 4}개` : ""}`);
+      if (bad.length) lines.push(`⚠ 알레르기: ${bad.join(", ")}`);
+    }
+  } catch (e) {
+    console.error("brief meal failed", o.id, e);
+  }
+  try {
+    const { rows } = await db.query("select * from events where owner_id = $1 and date = $2 order by created_at", [o.id, date]);
+    if (rows.length) {
+      const parts = rows.slice(0, 3).map((r) => `${r.kind} ${[r.subject, r.title].filter(Boolean).join(" ")}`.trim());
+      lines.push(`일정: ${parts.join(" · ")}${rows.length > 3 ? ` 외 ${rows.length - 3}개` : ""}`);
+    }
+  } catch (e) {
+    console.error("brief events failed", o.id, e);
+  }
+  if (o.grade && o.class_nm) {
+    try {
+      const endpoint = timetableEndpoint(o.school_kind);
+      const rows = await cached(db, `tt:${endpoint}:${office}:${code}:${o.grade}:${o.class_nm}:${date}:${date}`, TTL.timetable, () =>
+        neis(endpoint, {
+          ATPT_OFCDC_SC_CODE: office, SD_SCHUL_CODE: code,
+          GRADE: String(o.grade), CLASS_NM: o.class_nm,
+          TI_FROM_YMD: ymd, TI_TO_YMD: ymd,
+        }),
+      );
+      const { rows: ov } = await db.query("select weekday, period, subject from timetable_overrides where owner_id = $1", [o.id]);
+      const lessons = applyOverrides(toLessons(rows), ov).filter((l) => l.date === date).sort((a, b) => a.period - b.period);
+      if (lessons.length) lines.push(`시간표: ${lessons.length}교시 · ${lessons.map((l) => l.subject).join(" · ")}`);
+    } catch (e) {
+      console.error("brief timetable failed", o.id, e);
+    }
+  }
+  return lines;
+}
 
 export async function tick(now: Date, deps: Deps): Promise<void> {
   const { db, neis } = deps;
@@ -86,9 +169,50 @@ export async function tick(now: Date, deps: Deps): Promise<void> {
       console.error("event push failed", r.id, e);
     }
   }
-}
 
-const hourLabel = (h: number) => (h === 0 ? "밤 12시" : h < 12 ? `오전 ${h}시` : h === 12 ? "오후 12시" : `오후 ${h - 12}시`);
+  const tomorrow = new Date(Date.parse(`${date}T00:00:00Z`) + 86400e3).toISOString().slice(0, 10);
+  const { rows: scheduleOwners } = await db.query(
+    `select * from owners o where o.remind_time = $1 and o.schedule_alert and o.school_code is not null and ${HAS_SUB}`,
+    [hhmm],
+  );
+  for (const o of scheduleOwners) {
+    try {
+      const ymd = tomorrow.replaceAll("-", "");
+      const rows = await cached(db, `sched:${o.school_office}:${o.school_code}:${tomorrow}:${tomorrow}`, TTL.meal, () =>
+        neis("SchoolSchedule", {
+          ATPT_OFCDC_SC_CODE: o.school_office, SD_SCHUL_CODE: o.school_code,
+          AA_FROM_YMD: ymd, AA_TO_YMD: ymd,
+        }),
+      );
+      const schedule = toSchedule(rows, o.grade).filter((e) => e.date === tomorrow);
+      if (!schedule.length) continue;
+      if (!(await claim(db, o.id, "schedule", tomorrow, date))) continue;
+      await sendAll(deps, o.id, {
+        title: schedule.some((e) => e.holiday) ? "내일 쉬는 날이에요" : "내일 학사일정",
+        body: schedule.map((e) => e.name).join(" · "),
+        url: "/calendar",
+      });
+    } catch (e) {
+      console.error("schedule push failed", o.id, e);
+    }
+  }
+
+  const { rows: briefOwners } = await db.query(
+    `select * from owners o where o.brief_time = $1 and o.school_code is not null and ${HAS_SUB}`,
+    [hhmm],
+  );
+  for (const o of briefOwners) {
+    try {
+      const lines = await briefLines(o, date, Number(hhmm.slice(0, 2)), deps);
+      if (!lines.length) continue;
+      if (await claim(db, o.id, "brief", "daily", date)) {
+        await sendAll(deps, o.id, { title: "오늘의 브리핑", body: lines.join("\n"), url: "/" });
+      }
+    } catch (e) {
+      console.error("brief push failed", o.id, e);
+    }
+  }
+}
 
 /** 비가 곧 올 때와 미세먼지가 나쁠 때 알린다. 같은 일은 sent_log로 날마다 한 번만. */
 export async function weatherAlerts(now: Date, deps: Deps): Promise<void> {

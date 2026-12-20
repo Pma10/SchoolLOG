@@ -11,5 +11,10 @@
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "오늘 급식", "short_name": "급식", "url": "/meals", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "시간표", "short_name": "시간표", "url": "/timetable" },
+    { "name": "일정 추가", "short_name": "일정 추가", "url": "/calendar?add=1" }
   ]
 }

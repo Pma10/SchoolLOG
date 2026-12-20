@@ -5,6 +5,8 @@ import { setBadge } from "./lib/badge";
 import { cache } from "./lib/cache";
 import { toYmd } from "./lib/dates";
 import { offerInstall } from "./lib/install";
+import { outbox } from "./lib/outbox";
+import { toast } from "./lib/toast";
 import { useFetch } from "./lib/useFetch";
 import { useSlide } from "./lib/useSlide";
 import { MeContext } from "./me";
@@ -41,6 +43,7 @@ export default function App() {
   const [signedOut, setSignedOut] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const edited = useRef(false); // 사용자가 그 사이 설정을 바꿨으면 늦게 온 서버 응답으로 덮지 않는다
+  const flushing = useRef(false);
 
   const tab = Math.max(0, TABS.findIndex(([to]) => to === pathname));
   const slide = useSlide(String(tab));
@@ -105,6 +108,38 @@ export default function App() {
       removeEventListener("focus", reload);
     };
   }, [isPublic, onboarded, todayEvents.reload]);
+
+  // 오프라인에서 추가해 둔 일정을 연결되면 올린다
+  const ownerId = me?.id;
+  useEffect(() => {
+    if (isPublic || !ownerId) return;
+    const flush = async () => {
+      if (flushing.current || !navigator.onLine || !outbox.load(ownerId).length) return;
+      flushing.current = true;
+      try {
+        const { sent } = await outbox.flush(ownerId, (e) =>
+          api("/api/events", {
+            method: "POST",
+            json: { date: e.date, kind: e.kind, subject: e.subject, title: e.title, memo: e.memo, remindDaysBefore: e.remindDaysBefore },
+          }),
+        );
+        if (sent) {
+          toast(`${sent}개의 일정을 저장했어요`);
+          dispatchEvent(new Event("sl:events"));
+        }
+      } finally {
+        flushing.current = false;
+        dispatchEvent(new Event("sl:outbox"));
+      }
+    };
+    flush();
+    addEventListener("online", flush);
+    addEventListener("focus", flush);
+    return () => {
+      removeEventListener("online", flush);
+      removeEventListener("focus", flush);
+    };
+  }, [isPublic, ownerId]);
 
   useEffect(() => (!isPublic && onboarded ? offerInstall() : undefined), [isPublic, onboarded]);
 

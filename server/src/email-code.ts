@@ -1,7 +1,7 @@
 import { createHash, randomInt } from "node:crypto";
 import type { Pool } from "./db";
 import type { SendMail } from "./mail";
-import { codeMail, existsMail, resetMail, type Mail } from "./mail-templates";
+import { changeMail, codeMail, existsMail, resetMail, type Mail } from "./mail-templates";
 
 const MINUTES = 10;
 const TRIES = 5;
@@ -9,7 +9,7 @@ const TRIES = 5;
 const PER_ADDRESS = 5;
 const PER_HOUR = 200;
 
-type Purpose = "signup" | "reset";
+type Purpose = "signup" | "reset" | "email";
 
 const hashed = (code: string) => createHash("sha256").update(code).digest("hex");
 
@@ -53,6 +53,11 @@ export async function sendResetCode(db: Pool, sendMail: SendMail, email: string)
   const exists = (await db.query("select 1 from owners where email = $1 and username is not null", [email])).rowCount;
   if (!exists) return "sent";
   return issue(db, sendMail, email, "reset", (code) => resetMail(code, MINUTES));
+}
+
+/** 이메일 변경 번호를 보낸다. */
+export async function sendChangeCode(db: Pool, sendMail: SendMail, email: string): Promise<SendResult> {
+  return issue(db, sendMail, email, "email", (code) => changeMail(code, MINUTES));
 }
 
 /** 맞으면 true. 틀려도 시도 횟수는 올라가, 번호를 계속 찍어 볼 수 없다. */

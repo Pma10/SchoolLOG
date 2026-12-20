@@ -51,15 +51,26 @@ export default function DaySheet({ date, events, school, lessons, meals, hide, o
 
           {events.map((e) => (
             <div key={e.id} className="ev-item">
-              <button className={"ev-card " + e.kind} onClick={() => setForm({ event: e })}>
-                <span className="ev-kind">{e.kind}</span>
-                <strong className="ev-title">{e.title}</strong>
-                <span className="muted small">
-                  {[e.subject, e.remindDaysBefore === null ? "" : `🔔 ${e.remindDaysBefore === 0 ? "당일" : e.remindDaysBefore + "일 전"}`].filter(Boolean).join(" · ")}
-                </span>
-                {e.memo && <span className="ev-memo">{e.memo}</span>}
-              </button>
-              <a className="small tap" href={gcalUrl(e)} target="_blank" rel="noopener noreferrer">+ 구글 캘린더에 추가</a>
+              {e.pending ? (
+                <div className={"ev-card " + e.kind}>
+                  <span className="ev-kind">{e.kind} · 저장 대기</span>
+                  <strong className="ev-title">{e.title}</strong>
+                  {e.subject && <span className="muted small">{e.subject}</span>}
+                  {e.memo && <span className="ev-memo">{e.memo}</span>}
+                </div>
+              ) : (
+                <>
+                  <button className={"ev-card " + e.kind} onClick={() => setForm({ event: e })}>
+                    <span className="ev-kind">{e.kind}</span>
+                    <strong className="ev-title">{e.title}</strong>
+                    <span className="muted small">
+                      {[e.subject, e.remindDaysBefore === null ? "" : `🔔 ${e.remindDaysBefore === 0 ? "당일" : e.remindDaysBefore + "일 전"}`].filter(Boolean).join(" · ")}
+                    </span>
+                    {e.memo && <span className="ev-memo">{e.memo}</span>}
+                  </button>
+                  <a className="small tap" href={gcalUrl(e)} target="_blank" rel="noopener noreferrer">+ 구글 캘린더에 추가</a>
+                </>
+              )}
             </div>
           ))}
           {events.length === 0 && <p className="empty">아직 적어둔 일정이 없어요</p>}

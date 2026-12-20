@@ -53,6 +53,16 @@ export const resetMail = (code: string, minutes: number): Mail => ({
   ),
 });
 
+export const changeMail = (code: string, minutes: number): Mail => ({
+  subject: "[SchoolLOG] 이메일 변경 인증번호",
+  text: `이메일 변경 번호는 ${code} 예요. ${minutes}분 안에 입력해 주세요.\n${IGNORE}`,
+  html: layout(
+    `이메일 변경 번호 ${code} · ${minutes}분 안에 입력해 주세요`,
+    "새 이메일을 확인해 주세요",
+    codeBox(code, minutes, "이메일 변경 화면에 이 번호를 입력해 주세요."),
+  ),
+});
+
 export const existsMail = (): Mail => ({
   subject: "[SchoolLOG] 이미 가입한 이메일이에요",
   text: `이 주소로 이미 가입한 계정이 있어요. 아이디로 로그인해 주세요.\n${IGNORE}`,

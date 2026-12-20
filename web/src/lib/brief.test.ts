@@ -100,6 +100,12 @@ describe("급식 줄", () => {
     expect(buildBrief({ now: wed(), meals: [] })[0]).toEqual({ icon: "🍱", text: "오늘은 급식 정보가 없어요" });
     expect(buildBrief({ now: sat, meals: [] })).toEqual([]);
   });
+
+  it("휴일이면 급식·시간표 줄을 넣지 않는다", () => {
+    expect(buildBrief({ now: wed(), holiday: true, meals: [], lessons: [] })).toEqual([]);
+    const items = buildBrief({ now: wed(), holiday: true, events: [], meals: [menu], lessons: lessons("국어") });
+    expect(items.map((i) => i.icon)).toEqual(["✅"]);
+  });
 });
 
 const lessons = (...s: string[]): Lesson[] => s.map((subject, i) => ({ date: "2026-12-16", period: i + 1, subject, overridden: false }));

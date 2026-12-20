@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Dishes } from "../components/MealView";
-import { addDays, koDate, parseYmd, schoolDay, toYmd } from "../lib/dates";
+import { addDays, koDate, parseYmd, schoolDay, toYmd, WEEKDAYS } from "../lib/dates";
 import { rubber, swipeStep } from "../lib/swipe";
 import { useFetch } from "../lib/useFetch";
 import { useSlide } from "../lib/useSlide";
@@ -15,11 +15,13 @@ export default function Meals() {
   const [date, setDate] = useState(today);
   const [type, setType] = useState<(typeof TYPES)[number]>(2);
   const d = parseYmd(date);
+  const monday = addDays(d, -((d.getDay() + 6) % 7));
   // 한 주씩 받아 두면 같은 주 안에서는 넘길 때 바로 보인다
   const { data, error, loading } = useFetch<Meal[]>(
-    `/api/meals?from=${toYmd(addDays(d, -d.getDay()))}&to=${toYmd(addDays(d, 6 - d.getDay()))}`,
+    `/api/meals?from=${toYmd(monday)}&to=${toYmd(addDays(monday, 6))}`,
   );
   const meal = data?.find((m) => m.date === date && m.mealType === type);
+  const week = Array.from({ length: 5 }, (_, i) => toYmd(addDays(monday, i)));
   const slide = useSlide(date + type);
   const typeSlide = useSlide(String(type));
   const step = (n: 1 | -1) => setDate((cur) => schoolDay(cur, n));
@@ -90,6 +92,22 @@ export default function Meals() {
           )}
         </section>
       </div>
+
+      <section className="card">
+        <h2>이번 주 {MEAL_NAMES[type]}</h2>
+        <div className="week-meals">
+          {week.map((wd) => {
+            const x = parseYmd(wd);
+            const m = data?.find((item) => item.date === wd && item.mealType === type);
+            return (
+              <button key={wd} className={"week-meal" + (wd === date ? " sel" : "")} onClick={() => setDate(wd)}>
+                <span className="day">{x.getMonth() + 1}/{x.getDate()} {WEEKDAYS[x.getDay()]}</span>
+                <span className="muted small">{m ? m.dishes.map((dd) => dd.name).join(", ") : "정보 없음"}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {me.allergies.length === 0 && <p className="notice">설정에서 알레르기를 체크하면 해당 메뉴를 표시하거나 숨겨드려요.</p>}
     </div>

@@ -21,6 +21,17 @@ export function Dishes({ dishes, hide }: { dishes: Dish[]; hide: boolean }) {
   );
 }
 
+function MealMeta({ meal }: { meal: Meal }) {
+  if (!meal.nutrients && !meal.origin) return null;
+  return (
+    <details>
+      <summary className="label">영양·원산지</summary>
+      {meal.nutrients && <p className="dish-note" style={{ whiteSpace: "pre-line" }}>{meal.nutrients}</p>}
+      {meal.origin && <p className="dish-note" style={{ whiteSpace: "pre-line" }}>{meal.origin}</p>}
+    </details>
+  );
+}
+
 /** 하루치 급식. 중식은 바로, 조식·석식은 접어서 보여준다. */
 export default function MealView({ meals, hide }: { meals: Meal[]; hide: boolean }) {
   if (!meals.length) return <p className="empty">급식 정보가 없어요</p>;
@@ -32,11 +43,13 @@ export default function MealView({ meals, hide }: { meals: Meal[]; hide: boolean
           <div key={m.mealType}>
             <Dishes dishes={m.dishes} hide={hide} />
             {m.kcal && <p className="dish-note">{m.kcal}</p>}
+            <MealMeta meal={m} />
           </div>
         ) : (
           <details key={m.mealType}>
             <summary className="label">{MEAL_NAMES[m.mealType]}</summary>
             <Dishes dishes={m.dishes} hide={hide} />
+            <MealMeta meal={m} />
           </details>
         ),
       )}

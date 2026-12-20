@@ -28,7 +28,7 @@ describe("GET /api/public/today", () => {
       school: { name: "예시고등학교", kind: "고등학교" },
       date: today,
       meals: [{
-        date: today, mealType: 2, kcal: "800 Kcal",
+        date: today, mealType: 2, kcal: "800 Kcal", nutrients: null, origin: null,
         dishes: [{ name: "밥", allergens: [], conflict: false }, { name: "돈까스", allergens: [10], conflict: false }],
       }],
       lessons: [{ date: today, period: 1, subject: "수학" }],
@@ -43,6 +43,23 @@ describe("GET /api/public/today", () => {
     await c.req(`/api/public/today?${query}`);
     await c.req(`/api/public/today?${query}`);
     expect(vi.mocked(neis).mock.calls.filter(([endpoint]) => endpoint === "hisTimetable")).toHaveLength(1);
+  });
+
+  it("날짜를 지정하면 그 날 데이터를 돌려주고, 잘못된 날짜는 400", async () => {
+    const neis = vi.fn(async (endpoint, params: any) => {
+      if (endpoint === "schoolInfo") return [{ SCHUL_NM: "예시고등학교", SCHUL_KND_SC_NM: "고등학교" }];
+      const ymd = params.MLSV_FROM_YMD ?? params.TI_FROM_YMD ?? params.AA_FROM_YMD;
+      if (endpoint === "mealServiceDietInfo") return [{ MLSV_YMD: ymd, MMEAL_SC_CODE: "2", DDISH_NM: "김밥" }];
+      if (endpoint === "hisTimetable") return [{ ALL_TI_YMD: ymd, PERIO: "1", ITRT_CNTNT: "체육" }];
+      return [];
+    }) as unknown as NeisFetcher;
+    const app = buildApp(await testDeps({ neis }));
+    const res = await client(app).req(`/api/public/today?${query}&date=2026-12-16`);
+    expect(res.status).toBe(200);
+    expect(res.body.date).toBe("2026-12-16");
+    expect(res.body.lessons).toEqual([{ date: "2026-12-16", period: 1, subject: "체육" }]);
+    expect(res.body.meals[0].date).toBe("2026-12-16");
+    expect((await client(app).req(`/api/public/today?${query}&date=2026-13-99`)).status).toBe(400);
   });
 
   it("학교가 없으면 404, 입력이 이상하면 400", async () => {

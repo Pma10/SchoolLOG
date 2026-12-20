@@ -32,6 +32,8 @@ describe("GET /api/meals", () => {
           { name: "밥", allergens: [], conflict: false },
         ],
         kcal: "800 Kcal",
+        nutrients: null,
+        origin: null,
       },
     ]);
     expect(neis).toHaveBeenCalledWith("mealServiceDietInfo", {

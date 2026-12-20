@@ -182,6 +182,10 @@ textarea.input { min-height: 80px; resize: vertical; }
 .day-nav h2 { font-size: var(--font-size-lg); display: flex; align-items: center; gap: var(--space-2); }
 .meal-swipe { touch-action: pan-y; user-select: none; min-height: 45dvh; transition: transform var(--spring-bouncy-time) var(--spring-bouncy); }
 .meal-card .dish { padding: 14px 0; font-size: 18px; }
+.week-meals { display: flex; flex-direction: column; gap: var(--space-2); }
+.week-meal { display: flex; gap: var(--space-3); align-items: baseline; width: 100%; padding: 10px 12px; border: 1px solid var(--glass-border); border-radius: var(--border-radius-md); background: var(--glass-bg-strong); text-align: left; }
+.week-meal .day { flex: none; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
+.week-meal.sel { border-color: var(--color-accent-primary); background: var(--color-accent-soft); }
 .dish { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 7px 0; border-top: 1px solid var(--color-border-secondary); }
 .dish:first-of-type { border-top: none; }
 .dish.conflict .dish-name { color: var(--color-status-error); font-weight: var(--font-weight-semibold); }

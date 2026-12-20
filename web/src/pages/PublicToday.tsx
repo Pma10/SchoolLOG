@@ -1,33 +1,68 @@
-import { Link, useParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import MealView from "../components/MealView";
-import { koDate, parseYmd } from "../lib/dates";
+import { addDays, koDate, parseYmd, toYmd } from "../lib/dates";
 import { useFetch } from "../lib/useFetch";
 import type { PublicToday as Day } from "../types";
 
-/** 로그인 없이 여는 학교·반의 오늘 페이지. 개인 일정은 없고 급식·시간표·학사일정만 보여준다. */
+/** 로그인 없이 여는 학교·반의 급식·시간표 페이지. 개인 일정은 없고 학교 공개 정보만 보여준다. */
 export default function PublicToday() {
   const { office, code, grade, classNm } = useParams();
-  const path = office && code && grade && classNm
-    ? `/api/public/today?office=${encodeURIComponent(office)}&code=${encodeURIComponent(code)}&grade=${encodeURIComponent(grade)}&classNm=${encodeURIComponent(classNm)}`
-    : null;
-  const { data, error, loading } = useFetch<Day>(path);
+  const [params, setParams] = useSearchParams();
+  const [qr, setQr] = useState("");
+  const today = toYmd(new Date());
+  const date = params.get("date") || today;
+  const query = office && code && grade && classNm
+    ? `office=${encodeURIComponent(office)}&code=${encodeURIComponent(code)}&grade=${encodeURIComponent(grade)}&classNm=${encodeURIComponent(classNm)}&date=${date}`
+    : "";
+  const { data, error, loading } = useFetch<Day>(query ? `/api/public/today?${query}` : null);
+
+  const shift = (n: number) => {
+    setQr("");
+    setParams({ date: toYmd(addDays(parseYmd(date), n)) });
+  };
+  async function toggleQr() {
+    if (qr) return setQr("");
+    try {
+      const { default: QRCode } = await import("qrcode");
+      setQr(await QRCode.toDataURL(location.href, { margin: 1, width: 220 }));
+    } catch {
+      /* QR을 못 만들면 버튼만 반응하지 않는다 */
+    }
+  }
+  const label = date === today ? "오늘" : `${parseYmd(date).getMonth() + 1}월 ${parseYmd(date).getDate()}일`;
 
   return (
     <div className="page">
+      <div className="row">
+        <div>
+          <h1 className="hero">{data?.school.name ?? "SchoolLOG"}</h1>
+          <p className="muted">{grade}학년 {classNm}반</p>
+        </div>
+        <button className="btn ghost" onClick={toggleQr}>{qr ? "QR 닫기" : "QR"}</button>
+      </div>
+      {qr && (
+        <section className="card" style={{ textAlign: "center" }}>
+          <img src={qr} alt="이 페이지 QR 코드" width={220} height={220} />
+          <p className="muted small">스캔하면 이 페이지가 열려요</p>
+        </section>
+      )}
+      <div className="day-nav">
+        <button className="icon-btn" aria-label="이전 날" onClick={() => shift(-1)}>‹</button>
+        <h2 aria-live="polite">{koDate(parseYmd(date))}{date === today && <span className="badge">오늘</span>}</h2>
+        <button className="icon-btn" aria-label="다음 날" onClick={() => shift(1)}>›</button>
+      </div>
+      {date !== today && <button className="btn ghost block" onClick={() => (setQr(""), setParams({}))}>오늘로</button>}
       {loading && !data && <p className="muted">불러오는 중…</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {data && (
         <>
-          <div>
-            <h1 className="hero">{data.school.name}</h1>
-            <p className="muted">{grade}학년 {classNm}반 · {koDate(parseYmd(data.date))}</p>
-          </div>
           <section className="card">
-            <h2>오늘 급식</h2>
+            <h2>{label} 급식</h2>
             <MealView meals={data.meals} hide={false} />
           </section>
           <section className="card">
-            <h2>오늘 시간표</h2>
+            <h2>{label} 시간표</h2>
             {data.lessons.length ? (
               <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
                 {data.lessons.map((l) => (
@@ -37,7 +72,7 @@ export default function PublicToday() {
                   </li>
                 ))}
               </ol>
-            ) : <p className="empty">오늘 시간표가 없어요</p>}
+            ) : <p className="empty">{label} 시간표가 없어요</p>}
           </section>
           {data.schedule.length > 0 && (
             <section className="card">

@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import DaySheet from "../components/DaySheet";
 import EventForm from "../components/EventForm";
 import Sheet from "../components/Sheet";
 import { cache, prefetch } from "../lib/cache";
 import { eachDay, monthGridRange, parseYmd, toYmd, WEEKDAYS } from "../lib/dates";
+import { outbox } from "../lib/outbox";
 import { parseQuick, type QuickDraft } from "../lib/quick";
 import { useFetch } from "../lib/useFetch";
 import { useSlide } from "../lib/useSlide";
@@ -14,10 +16,22 @@ import type { Event, Lesson, Meal, SchoolEvent } from "../types";
 
 export default function Calendar() {
   const { me } = useMe();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selected, setSelected] = useState<string | null>(null);
   const [quick, setQuick] = useState("");
-  const [draft, setDraft] = useState<QuickDraft | null>(null);
+  const [draft, setDraft] = useState<QuickDraft | null>(() =>
+    new URLSearchParams(location.search).get("add") === "1"
+      ? { date: toYmd(new Date()), kind: "수행평가", subject: "", title: "" }
+      : null,
+  );
+  const [pending, setPending] = useState(() => outbox.load(me.id));
+  useEffect(() => {
+    const sync = () => setPending(outbox.load(me.id));
+    addEventListener("sl:outbox", sync);
+    return () => removeEventListener("sl:outbox", sync);
+  }, [me.id]);
   const { from, to } = monthGridRange(month);
   const q = `?from=${from}&to=${to}`;
   const events = useFetch<Event[]>(`/api/events${q}`);
@@ -50,6 +64,17 @@ export default function Calendar() {
     setDraft(parseQuick(quick, new Date()));
     setQuick("");
   };
+  const closeDraft = () => {
+    setDraft(null);
+    if (location.search) navigate("/calendar", { replace: true });
+  };
+  const pendingEvents: Event[] = pending
+    .filter((e) => e.date >= from && e.date <= to)
+    .map((e) => ({
+      id: `local-${e.key}`, date: e.date, kind: e.kind, subject: e.subject, title: e.title,
+      memo: e.memo, remindDaysBefore: e.remindDaysBefore, pending: true,
+    }));
+  const allEvents = [...(events.data ?? []), ...pendingEvents];
 
   return (
     <div className="page">
@@ -72,7 +97,7 @@ export default function Calendar() {
         <div key={from} className={"cal-grid " + slide}>
           {eachDay(from, to).map((date) => {
             const d = parseYmd(date);
-            const kinds = [...new Set((events.data ?? []).filter((e) => e.date === date).map((e) => e.kind))];
+            const kinds = [...new Set(allEvents.filter((e) => e.date === date).map((e) => e.kind))];
             const ofDay = (school.data ?? []).filter((e) => e.date === date);
             return (
               <button
@@ -111,7 +136,7 @@ export default function Calendar() {
       {selected && (
         <DaySheet
           date={selected}
-          events={(events.data ?? []).filter((e) => e.date === selected)}
+          events={allEvents.filter((e) => e.date === selected)}
           school={(school.data ?? []).filter((e) => e.date === selected)}
           lessons={lessons.data ? lessons.data.filter((l) => l.date === selected) : null}
           meals={meals.data ? meals.data.filter((m) => m.date === selected) : null}
@@ -122,15 +147,15 @@ export default function Calendar() {
       )}
 
       {draft && (
-        <Sheet title="일정 추가" onClose={() => setDraft(null)}>
+        <Sheet title="일정 추가" onClose={closeDraft}>
           <EventForm
             date={draft.date}
             draft={draft}
-            onCancel={() => setDraft(null)}
+            onCancel={closeDraft}
             onSaved={() => {
               const d = parseYmd(draft.date);
               setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
-              setDraft(null);
+              closeDraft();
               eventsChanged();
             }}
           />

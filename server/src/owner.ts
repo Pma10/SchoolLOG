@@ -18,6 +18,8 @@ export type Owner = {
   periodStart: string;
   ttAlert: boolean; // 시간표 변동 알림
   weatherAlert: boolean; // 비·미세먼지 알림
+  scheduleAlert: boolean; // 학사일정 알림
+  briefTime: string | null; // 아침 브리핑 시각
   teachers: Record<string, string>; // 과목 → 선생님
 };
 
@@ -42,6 +44,8 @@ export const rowToOwner = (r: Row): Owner => ({
   periodStart: r.period_start,
   ttAlert: r.tt_alert,
   weatherAlert: r.weather_alert,
+  scheduleAlert: r.schedule_alert,
+  briefTime: r.brief_time,
   teachers: r.teachers,
 });
 

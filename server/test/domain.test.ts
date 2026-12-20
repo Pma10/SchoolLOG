@@ -39,6 +39,8 @@ describe("toMeals", () => {
         MMEAL_SC_CODE: "2",
         DDISH_NM: "밥<br/>국 (5)",
         CAL_INFO: "850.5 Kcal",
+        NTR_INFO: "탄수화물(g) : 90<br/>단백질(g) : 30",
+        ORPLC_INFO: "쌀 : 국내산<br/>김치 : 국내산",
       },
     ]);
     expect(meals).toEqual([
@@ -50,8 +52,14 @@ describe("toMeals", () => {
           { name: "국", allergens: [5] },
         ],
         kcal: "850.5 Kcal",
+        nutrients: "탄수화물(g) : 90\n단백질(g) : 30",
+        origin: "쌀 : 국내산\n김치 : 국내산",
       },
     ]);
+  });
+
+  it("영양·원산지 정보가 없으면 null", () => {
+    expect(toMeals([{ MLSV_YMD: "20261216", MMEAL_SC_CODE: "2", DDISH_NM: "밥" }])[0]).toMatchObject({ kcal: null, nutrients: null, origin: null });
   });
 
   it("빈 입력은 빈 배열", () => {

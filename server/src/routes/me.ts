@@ -2,9 +2,13 @@ import { Hono } from "hono";
 import { deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import type { AppDeps } from "../app";
+import { checkCode, sendChangeCode } from "../email-code";
 import { requireOwner, rowToOwner, type Env } from "../owner";
+import { rateLimit } from "../ratelimit";
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "시각은 HH:MM 형식이에요");
+const email = z.string().trim().toLowerCase().pipe(z.string().email("이메일 주소를 확인해 주세요").max(254));
+const code = z.string().trim().regex(/^\d{6}$/, "인증번호 6자리를 입력해 주세요");
 
 const patchSchema = z
   .object({
@@ -17,6 +21,8 @@ const patchSchema = z
     allergyHide: z.boolean(),
     ttAlert: z.boolean(),
     weatherAlert: z.boolean(),
+    scheduleAlert: z.boolean(),
+    briefTime: hhmm.nullable(),
     mealTime: hhmm.nullable(),
     remindTime: hhmm,
     periodStart: hhmm,
@@ -53,6 +59,8 @@ export function meRoutes(deps: AppDeps) {
     if ("allergyHide" in body) sets.push(["allergy_hide", body.allergyHide]);
     if ("ttAlert" in body) sets.push(["tt_alert", body.ttAlert]);
     if ("weatherAlert" in body) sets.push(["weather_alert", body.weatherAlert]);
+    if ("scheduleAlert" in body) sets.push(["schedule_alert", body.scheduleAlert]);
+    if ("briefTime" in body) sets.push(["brief_time", body.briefTime]);
     if ("mealTime" in body) sets.push(["meal_time", body.mealTime]);
     if (body.remindTime) sets.push(["remind_time", body.remindTime]);
     if (body.periodStart) sets.push(["period_start", body.periodStart]);
@@ -66,6 +74,32 @@ export function meRoutes(deps: AppDeps) {
       [id, ...sets.map(([, v]) => v)],
     );
     return c.json(rowToOwner(rows[0]));
+  });
+
+  r.post("/me/email/code", requireOwner(deps), rateLimit(10, 60_000), rateLimit(60, 3_600_000), async (c) => {
+    const body = z.object({ email }).parse(await c.req.json());
+    const owner = c.get("owner");
+    if (body.email === owner.email) return c.json({ error: "지금 쓰고 있는 이메일이에요" }, 409);
+    const taken = (await deps.db.query("select 1 from owners where email = $1 and id <> $2", [body.email, owner.id])).rowCount;
+    if (taken) return c.json({ error: "이미 쓰고 있는 이메일이에요" }, 409);
+    const result = await sendChangeCode(deps.db, deps.sendMail, body.email);
+    if (result === "too-soon") return c.json({ error: "잠시 후 다시 요청해 주세요" }, 429);
+    if (result === "failed") return c.json({ error: "메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요" }, 502);
+    return c.json({ ok: true });
+  });
+
+  r.post("/me/email", requireOwner(deps), rateLimit(10, 60_000), async (c) => {
+    const body = z.object({ email, code }).parse(await c.req.json());
+    const owner = c.get("owner");
+    if (!(await checkCode(deps.db, body.email, body.code, "email"))) return c.json({ error: "인증번호가 틀렸거나 만료됐어요" }, 400);
+    try {
+      const { rows } = await deps.db.query("update owners set email = $2 where id = $1 returning *", [owner.id, body.email]);
+      await deps.db.query("delete from email_codes where email = $1 and purpose = 'email'", [body.email]);
+      return c.json(rowToOwner(rows[0]));
+    } catch (e) {
+      if ((e as { code?: string }).code === "23505") return c.json({ error: "이미 쓰고 있는 이메일이에요" }, 409);
+      throw e;
+    }
   });
 
   return r;

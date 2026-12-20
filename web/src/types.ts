@@ -14,12 +14,21 @@ export type Me = {
   remindTime: string;
   periodStart?: string; // 1교시 시작 시각. 예전에 기기에 저장해 둔 값에는 없다
   weatherAlert?: boolean; // 날씨 알림. 예전에 기기에 저장해 둔 값에는 없다
+  scheduleAlert?: boolean; // 학사일정 알림. 예전에 기기에 저장해 둔 값에는 없다
+  briefTime?: string | null; // 아침 브리핑 시각. 예전에 기기에 저장해 둔 값에는 없다
   ttAlert?: boolean; // 시간표 변동 알림. 예전에 기기에 저장해 둔 값에는 없다
   teachers?: Record<string, string>; // 과목 → 선생님. 예전에 기기에 저장해 둔 값에는 없다
 };
 
 export type Dish = { name: string; allergens: number[]; conflict: boolean };
-export type Meal = { date: string; mealType: 1 | 2 | 3; dishes: Dish[]; kcal: string | null };
+export type Meal = {
+  date: string;
+  mealType: 1 | 2 | 3;
+  dishes: Dish[];
+  kcal: string | null;
+  nutrients?: string | null;
+  origin?: string | null;
+};
 export type Lesson = { date: string; period: number; subject: string; overridden: boolean };
 
 export const KINDS = ["수행평가", "시험", "과제", "기타"] as const;
@@ -32,6 +41,7 @@ export type Event = {
   title: string;
   memo: string;
   remindDaysBefore: number | null;
+  pending?: boolean; // 오프라인에서 저장해 둔 일정
 };
 
 export type SchoolEvent = { date: string; name: string; holiday: boolean };

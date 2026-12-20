@@ -19,6 +19,15 @@ export default function Settings() {
   const [newPw, setNewPw] = useState("");
   const [pwAgain, setPwAgain] = useState("");
   const [pwBusy, setPwBusy] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [emailWait, setEmailWait] = useState(0);
+
+  useEffect(() => {
+    if (!emailWait) return;
+    const id = setTimeout(() => setEmailWait(emailWait - 1), 1000);
+    return () => clearTimeout(id);
+  }, [emailWait]);
 
   // 설정 변경은 순서대로 하나씩 보낸다. 빠르게 연타해도 앞선 선택이 덮어써지지 않게.
   const queue = useRef(makeQueue()).current;
@@ -74,6 +83,29 @@ export default function Settings() {
     }
     cache.clear();
     location.replace("/");
+  }
+
+  async function requestEmailCode() {
+    try {
+      await api("/api/me/email/code", { method: "POST", json: { email: newEmail.trim() } });
+      setEmailWait(60);
+      toast(`${newEmail.trim()}로 인증번호를 보냈어요`);
+    } catch (err) {
+      fail(err);
+    }
+  }
+
+  async function changeEmail(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      const updated = await api<Me>("/api/me/email", { method: "POST", json: { email: newEmail.trim(), code: emailCode } });
+      setMe(updated);
+      setNewEmail("");
+      setEmailCode("");
+      toast("이메일을 바꿨어요");
+    } catch (err) {
+      fail(err);
+    }
   }
 
   async function changePassword(e: React.FormEvent) {
@@ -182,10 +214,24 @@ export default function Settings() {
           <span>날씨 알림<br /><span className="muted small">비가 오기 전이나 미세먼지가 나쁠 때 알려요</span></span>
           <input type="checkbox" role="switch" checked={me.weatherAlert ?? true} onChange={(e) => patch({ weatherAlert: e.target.checked })} />
         </label>
+        <label className="toggle">
+          <span>학사일정 알림<br /><span className="muted small">하루 전에 휴업일·행사를 알려요</span></span>
+          <input type="checkbox" role="switch" checked={me.scheduleAlert ?? true} onChange={(e) => patch({ scheduleAlert: e.target.checked })} />
+        </label>
         <label className="field">
           <span className="label">일정 알림 시각</span>
           <input className="input" type="time" value={me.remindTime} onChange={(e) => e.target.value && patch({ remindTime: e.target.value })} />
         </label>
+        <label className="toggle">
+          <span>아침 브리핑<br /><span className="muted small">날씨·급식·일정·시간표를 한 통으로</span></span>
+          <input type="checkbox" role="switch" checked={me.briefTime != null} onChange={(e) => patch({ briefTime: e.target.checked ? "07:30" : null })} />
+        </label>
+        {me.briefTime != null && (
+          <label className="field">
+            <span className="label">브리핑 시각</span>
+            <input className="input" type="time" value={me.briefTime} onChange={(e) => e.target.value && patch({ briefTime: e.target.value })} />
+          </label>
+        )}
       </section>
 
       {!installed() && (
@@ -236,6 +282,21 @@ export default function Settings() {
         <h2>계정</h2>
         <p><strong>{me.username}</strong> <span className="badge">로그인됨</span></p>
         {me.email && <p className="muted small">{me.email}</p>}
+        <details>
+          <summary className="label">이메일 변경</summary>
+          <form className="stack" style={{ gap: 10 }} onSubmit={changeEmail}>
+            <div className="searchbar">
+              <input className="input" type="email" autoComplete="email" autoCapitalize="none" maxLength={254} placeholder="새 이메일" aria-label="새 이메일" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} required />
+              <button type="button" className="btn" disabled={emailWait > 0 || !newEmail.includes("@")} onClick={requestEmailCode}>
+                {emailWait > 0 ? `${emailWait}초` : "인증번호 받기"}
+              </button>
+            </div>
+            <div className="searchbar">
+              <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="인증번호 6자리" aria-label="인증번호" value={emailCode} onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ""))} required />
+              <button className="btn primary" disabled={emailCode.length !== 6 || !newEmail.includes("@")}>변경</button>
+            </div>
+          </form>
+        </details>
         <button className="btn block" onClick={logout}>로그아웃</button>
         <button className="btn ghost danger block" onClick={removeAccount}>회원 탈퇴</button>
       </section>

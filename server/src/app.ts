@@ -12,6 +12,7 @@ import { eventRoutes } from "./routes/events";
 import { lookupRoutes } from "./routes/lookup";
 import { meRoutes } from "./routes/me";
 import { pushRoutes } from "./routes/push";
+import { publicPageRoutes } from "./routes/public-page";
 import { publicRoutes } from "./routes/public";
 import { schoolRoutes } from "./routes/school";
 import { weatherRoutes } from "./routes/weather";
@@ -27,6 +28,7 @@ export type AppDeps = {
   googleLogin?: boolean; // 지금은 꺼 둔다
   vapidPublicKey: string;
   weather: WeatherApi;
+  webDist?: string; // 빌드된 웹 폴더. 있으면 공개 페이지에 동적 미리보기 메타를 넣는다
 };
 
 export function buildApp(deps: AppDeps): Hono {
@@ -68,5 +70,6 @@ export function buildApp(deps: AppDeps): Hono {
   app.route("/api", weatherRoutes(deps));
   app.route("/api", calendarRoutes(deps));
   app.all("/api/*", (c) => c.json({ error: "없는 주소예요" }, 404));
+  if (deps.webDist) app.route("/", publicPageRoutes(deps));
   return app;
 }

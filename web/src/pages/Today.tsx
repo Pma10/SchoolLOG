@@ -8,7 +8,7 @@ import { useFetch } from "../lib/useFetch";
 import { teacherKey } from "../lib/teacher";
 import { useMe } from "../me";
 import { buildBrief, greeting } from "../lib/brief";
-import type { Event, Lesson, Meal, Weather } from "../types";
+import type { Event, Lesson, Meal, SchoolEvent, Weather } from "../types";
 
 export default function Today() {
   const { me } = useMe();
@@ -28,6 +28,9 @@ export default function Today() {
   const events = useFetch<Event[]>(`/api/events?from=${today}&to=${toYmd(addDays(now, 7))}`);
   // 날짜를 붙여 어제 저장한 예보가 오늘 것처럼 보이지 않게 한다. 실패해도 브리프에서 날씨 줄만 빠진다.
   const weather = useFetch<Weather>(`/api/weather?d=${today}`);
+  const school = useFetch<SchoolEvent[]>(`/api/schedule?from=${viewDate}&to=${viewDate}`);
+  const schoolDay = (school.data ?? []).filter((e) => e.date === viewDate);
+  const holiday = schoolDay.some((e) => e.holiday);
 
   const brief = buildBrief({
     now,
@@ -37,6 +40,7 @@ export default function Today() {
     meals: meals.data ?? undefined,
     lessons: lessons.data ?? undefined,
     allergyHide: me.allergyHide,
+    holiday,
   });
   const pending = weather.loading || events.loading || meals.loading || lessons.loading;
   const current = currentLesson(lessons.data ?? [], now, me.periodStart ?? DEFAULT_START);
@@ -66,6 +70,14 @@ export default function Today() {
         <button className="btn ghost" onClick={share}>오늘 공유</button>
       </div>
 
+      {schoolDay.map((e) => (
+        <p key={e.name} className={"school-banner" + (e.holiday ? " holiday" : "")}>
+          <span aria-hidden="true">{e.holiday ? "🎉" : "🏫"}</span>
+          <strong>{e.name}</strong>
+          <span className="small">{e.holiday ? "쉬는 날" : "학사일정"}</span>
+        </p>
+      ))}
+
       <section className="card brief" aria-label={`${label}의 브리프`}>
         <div className="brief-head">
           <h2>{greeting(now)}</h2>
@@ -82,29 +94,33 @@ export default function Today() {
         </ul>
       </section>
 
-      <section className="card">
-        <div className="row"><h2>{label} 시간표</h2>{current && <span className="badge">지금 {current.period}교시</span>}</div>
-        {lessons.error ? <p className="error">{lessons.error}</p>
-          : lessons.data?.length ? (
-            <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
-              {lessons.data.map((l) => (
-                <li key={l.period} className={"lesson" + (current?.period === l.period ? " now" : "")}>
-                  <span className="no" aria-label={`${l.period}교시`}>{l.period}</span>
-                  <strong>{l.subject}</strong>
-                  {me.teachers?.[teacherKey(l.subject)] && <span className="muted small">{me.teachers[teacherKey(l.subject)]}</span>}
-                  {current?.period === l.period && <span className="badge lesson-left">{current.left}분 남음</span>}
-                </li>
-              ))}
-            </ol>
-          ) : <p className="empty">{lessons.loading ? "불러오는 중…" : weekend ? "주말이에요 🎉" : `${label} 시간표가 없어요`}</p>}
-      </section>
+      {!holiday && (
+        <>
+          <section className="card">
+            <div className="row"><h2>{label} 시간표</h2>{current && <span className="badge">지금 {current.period}교시</span>}</div>
+            {lessons.error ? <p className="error">{lessons.error}</p>
+              : lessons.data?.length ? (
+                <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
+                  {lessons.data.map((l) => (
+                    <li key={l.period} className={"lesson" + (current?.period === l.period ? " now" : "")}>
+                      <span className="no" aria-label={`${l.period}교시`}>{l.period}</span>
+                      <strong>{l.subject}</strong>
+                      {me.teachers?.[teacherKey(l.subject)] && <span className="muted small">{me.teachers[teacherKey(l.subject)]}</span>}
+                      {current?.period === l.period && <span className="badge lesson-left">{current.left}분 남음</span>}
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="empty">{lessons.loading ? "불러오는 중…" : weekend ? "주말이에요 🎉" : `${label} 시간표가 없어요`}</p>}
+          </section>
 
-      <section className="card">
-        <h2>{label} 급식</h2>
-        {meals.error ? <p className="error">{meals.error}</p>
-          : meals.loading && !meals.data ? <p className="empty">불러오는 중…</p>
-          : <MealView meals={meals.data ?? []} hide={me.allergyHide} />}
-      </section>
+          <section className="card">
+            <h2>{label} 급식</h2>
+            {meals.error ? <p className="error">{meals.error}</p>
+              : meals.loading && !meals.data ? <p className="empty">불러오는 중…</p>
+              : <MealView meals={meals.data ?? []} hide={me.allergyHide} />}
+          </section>
+        </>
+      )}
 
       <section className="card">
         <div className="row"><h2>다가오는 일정</h2><Link to="/calendar" className="small tap">캘린더</Link></div>

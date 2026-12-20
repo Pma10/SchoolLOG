@@ -13,6 +13,7 @@ export type BriefInput = {
   meals?: Meal[];
   lessons?: Lesson[];
   allergyHide?: boolean;
+  holiday?: boolean;
 };
 
 export const greeting = (now: Date) => {
@@ -89,7 +90,7 @@ function lessonItem(lessons: Lesson[], weekend: boolean, label: string): BriefIt
 }
 
 /** 오늘 브리프: 날씨 → 일정 → 급식 → 시간표 순. */
-export function buildBrief({ now, viewDate, weather, events, meals, lessons, allergyHide = false }: BriefInput): BriefItem[] {
+export function buildBrief({ now, viewDate, weather, events, meals, lessons, allergyHide = false, holiday = false }: BriefInput): BriefItem[] {
   const shown = viewDate ?? toYmd(now);
   const day = parseYmd(shown);
   const weekend = day.getDay() === 0 || day.getDay() === 6;
@@ -97,7 +98,7 @@ export function buildBrief({ now, viewDate, weather, events, meals, lessons, all
   return [
     ...(weather ? [weatherItem(weather, now)] : []),
     ...(events ? [eventsItem(events, now)] : []),
-    ...(meals ? mealItems(meals, allergyHide, weekend, label) : []),
-    ...(lessons ? [lessonItem(lessons, weekend, label)] : []),
+    ...(meals && !holiday ? mealItems(meals, allergyHide, weekend, label) : []),
+    ...(lessons && !holiday ? [lessonItem(lessons, weekend, label)] : []),
   ];
 }
